@@ -21,6 +21,9 @@ All game mechanics, character data, and rulebook references implemented in this 
 
 ## [Unreleased]
 
+### Added
+- **Freebie XP wizard: Stats tab** — New "Stats" tab in the character creation freebie point wizard lets players spend their 27 starting XP on Energy (3 XP), Willpower (6 XP), and Virtue/Angst (2 XP) directly during character creation, matching the existing Character Manager advancement costs. Wraiths see the Angst-specific increase/reduce controls instead of the standard virtue buy/remove buttons.
+
 ### Fixed
 - **Power database NPC Only tags corrected**: CLAWS, FORTITUDE (ST), and TOUGH FORM incorrectly had "NPC Only" in the power database — removed per rulebook. SENSE FAE OATH was missing its "NPC Only" tag — added per rulebook.
 - **Power Index NPC Only filter false positive**: "Hide NPC Only Powers" filter was incorrectly hiding the PC power BESTOW POWER because its description *references* "NPC Only tag" as a restriction. Regex now anchors to the start of the description so only powers actually tagged NPC Only are hidden.

@@ -2664,6 +2664,9 @@ pleasure,Pleasure,Joy|excitement|comfort`
       case 'willpower':
         return 6; // Standard willpower cost
       case 'virtue':
+        if (character.freebieWizardComplete === false || (character.checkInCount || 0) === 0) {
+          return 2; // During freebies / creation, refund virtue XP
+        }
         return 0; // Virtue/Angst changes never refund XP
       case 'lore':
         return calculateXPCost(character, 'lore', itemId);
@@ -10546,6 +10549,7 @@ Your character is ready to play!`;
                   { key: 'powers', label: 'Powers' },
                   { key: 'merits', label: 'Merits' },
                   { key: 'lores', label: 'Lores' },
+                  { key: 'stats', label: 'Stats' },
                   { key: 'coin', label: 'Starting Coin' },
                   { key: 'items', label: 'Buy Items' },
                 ].map(({ key, label }) => (
@@ -10895,6 +10899,153 @@ Your character is ready to play!`;
                         </div>
                       );
                     })}
+                  </div>
+                );
+              })()}
+
+              {/* ── Stats tab ── */}
+              {freebieWizardTab === 'stats' && (() => {
+                const energyCap = getEnergyCapForCharacter(character);
+                const energyCost = calculateXPCost(character, 'energy');
+                const willpowerCost = calculateXPCost(character, 'willpower');
+                const virtueCost = calculateXPCost(character, 'virtue');
+                const isAngst = character.stats.virtueType === 'Angst';
+
+                const StatRow = ({ label, sublabel, current, max, cost, canBuy, canRemove, onBuy, onRemove, buyLabel = 'Buy Level', removeLabel = 'Remove Level' }) => (
+                  <div className={`${themeClasses.card} p-3`}>
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <h4 className="font-bold text-lg">{label}</h4>
+                        {sublabel && <p className="text-sm text-gray-300 mb-2">{sublabel}</p>}
+                        <div className="flex items-center mb-2">
+                          <span className="text-sm text-gray-400 mr-2">Current:</span>
+                          <span className="text-lg font-bold text-blue-400">{current}</span>
+                          {max != null && <span className="text-sm text-gray-400 ml-1">/ {max}</span>}
+                        </div>
+                      </div>
+                      <div className="flex gap-2 items-start">
+                        {canRemove && (
+                          <button
+                            onClick={onRemove}
+                            className="px-3 py-2 rounded font-medium text-sm bg-red-600 hover:bg-red-700 text-white"
+                          >
+                            {removeLabel}
+                          </button>
+                        )}
+                        <button
+                          onClick={onBuy}
+                          disabled={!canBuy}
+                          className={`px-4 py-2 rounded font-medium text-sm transition-all ${
+                            canBuy
+                              ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-md hover:shadow-lg'
+                              : 'bg-gray-700 cursor-not-allowed text-gray-400'
+                          }`}
+                        >
+                          {canBuy ? `${buyLabel} (${cost} XP)` : 'Cannot Afford'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+
+                return (
+                  <div className="space-y-3">
+                    <StatRow
+                      label={character.stats.energyType}
+                      sublabel="Your character's supernatural energy pool"
+                      current={character.stats.energy}
+                      max={energyCap}
+                      cost={energyCost}
+                      canBuy={character.totalXP >= energyCost && character.stats.maxEnergy < energyCap}
+                      canRemove={character.stats.energy > 1}
+                      onBuy={async () => {
+                        const updated = advanceCharacter(character, { type: 'energy', itemId: 'energy', cost: energyCost });
+                        await updateCurrentCharacter(updated);
+                      }}
+                      onRemove={async () => {
+                        const updated = reduceCharacter(character, { type: 'energy', itemId: 'energy' });
+                        await updateCurrentCharacter(updated);
+                      }}
+                    />
+                    <StatRow
+                      label="Willpower"
+                      sublabel="Your character's mental resilience and determination"
+                      current={character.stats.willpower}
+                      cost={willpowerCost}
+                      canBuy={character.totalXP >= willpowerCost}
+                      canRemove={character.stats.willpower > 1}
+                      onBuy={async () => {
+                        const updated = advanceCharacter(character, { type: 'willpower', itemId: 'willpower', cost: willpowerCost });
+                        await updateCurrentCharacter(updated);
+                      }}
+                      onRemove={async () => {
+                        const updated = reduceCharacter(character, { type: 'willpower', itemId: 'willpower' });
+                        await updateCurrentCharacter(updated);
+                      }}
+                    />
+                    <StatRow
+                      label={character.stats.virtueType}
+                      sublabel={isAngst
+                        ? 'Your character\'s inner turmoil and suffering. Lower is better for Wraiths.'
+                        : 'Your character\'s moral compass and spiritual strength'}
+                      current={character.stats.virtue}
+                      max={10}
+                      cost={virtueCost}
+                      canBuy={!isAngst && character.totalXP >= virtueCost && character.stats.virtue < 10}
+                      canRemove={!isAngst && character.stats.virtue > 0}
+                      buyLabel="Next Level"
+                      onBuy={async () => {
+                        const updated = advanceCharacter(character, { type: 'virtue', itemId: 'virtue', cost: virtueCost });
+                        await updateCurrentCharacter(updated);
+                      }}
+                      onRemove={async () => {
+                        const updated = reduceCharacter(character, { type: 'virtue', itemId: 'virtue' });
+                        await updateCurrentCharacter(updated);
+                      }}
+                    />
+                    {isAngst && (
+                      <div className="flex gap-2 justify-end">
+                        {character.stats.virtue > 0 && (
+                          <button
+                            onClick={async () => {
+                              if (character.totalXP < 2) return;
+                              const updated = reduceCharacter(character, { type: 'virtue', itemId: 'virtue' });
+                              updated.totalXP -= 2;
+                              updated.xpSpent += 2;
+                              updated.xpHistory = [
+                                ...(updated.xpHistory || []),
+                                {
+                                  timestamp: new Date().toISOString(),
+                                  type: 'loss',
+                                  amount: 2,
+                                  reason: 'Reduced Angst',
+                                  previousTotal: character.totalXP,
+                                  newTotal: character.totalXP - 2,
+                                },
+                              ];
+                              await updateCurrentCharacter(updated);
+                            }}
+                            disabled={character.totalXP < 2}
+                            className={`px-3 py-2 rounded font-medium text-sm ${
+                              character.totalXP >= 2 ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-gray-700 cursor-not-allowed text-gray-400'
+                            }`}
+                          >
+                            Reduce Angst (-2 XP)
+                          </button>
+                        )}
+                        {character.stats.virtue < 10 && (
+                          <button
+                            onClick={async () => {
+                              const updated = advanceCharacter(character, { type: 'virtue', itemId: 'virtue', cost: 0 });
+                              await updateCurrentCharacter(updated);
+                            }}
+                            className="px-4 py-2 rounded font-medium text-sm bg-red-600 hover:bg-red-500 text-white"
+                          >
+                            Increase Angst (free)
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })()}
