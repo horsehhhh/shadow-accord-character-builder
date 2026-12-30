@@ -25,6 +25,10 @@ All game mechanics, character data, and rulebook references implemented in this 
 - **Freebie XP wizard: Stats tab** — New "Stats" tab in the character creation freebie point wizard lets players spend their 27 starting XP on Energy (3 XP), Willpower (6 XP), and Virtue/Angst (2 XP) directly during character creation, matching the existing Character Manager advancement costs. Wraiths see the Angst-specific increase/reduce controls instead of the standard virtue buy/remove buttons.
 
 ### Fixed
+- **Mage NPC creator data corrected**: Mage NPCs now use the correct available lore and magic trees, including Mage Pillar trees, and show the Quintessence stat.
+- **NPC creator tree sources clarified**: Power trees for multi-faction NPCs now display their faction or source labels so characters with shared or overlapping trees are easier to identify.
+- **Human NPC subfaction trees isolated**: Human subfaction tree suggestions are now restricted to the selected subfaction, and claimed trees are excluded from non-claimed human subfactions.
+- **Android APK build workflow repaired**: Removed the redundant Android SDK setup action that broke builds after its upstream `tools` package removal.
 - **Power database NPC Only tags corrected**: CLAWS, FORTITUDE (ST), and TOUGH FORM incorrectly had "NPC Only" in the power database — removed per rulebook. SENSE FAE OATH was missing its "NPC Only" tag — added per rulebook.
 - **Power Index NPC Only filter false positive**: "Hide NPC Only Powers" filter was incorrectly hiding the PC power BESTOW POWER because its description *references* "NPC Only tag" as a restriction. Regex now anchors to the start of the description so only powers actually tagged NPC Only are hidden.
 
