@@ -25,6 +25,9 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { useCharacters } from './hooks/useCharacters';
 import { APP_VERSION } from './version';
 import { charactersAPI } from './services/api';
+import { saveSettings } from './services/settingsStorage';
+import { FALLEN_FERA_2026, beginFallenFera2026Creation, isFallenFera2026, leaveFallenFera2026Creation, ANANASI_2026, ANANASI_STARTING_RANKS, BASTET_2026, BASTET_STARTING_RANKS, CORAX_2026, CORAX_STARTING_RANKS, GRONDR_2026, GRONDR_STARTING_RANKS, GURAHL_2026, GURAHL_STARTING_RANKS, RATKIN_2026, RATKIN_STARTING_RANKS, SHIFTER_CHANGING_BREEDS, applyGarouTribeFundamentals, beginAnanasi2026Creation, beginBastet2026Creation, beginGrondr2026Creation, beginGurahl2026Creation, beginRatkin2026Creation, beginCorax2026Creation, canAddGiftLevel,  canTakeAnanasiMerit, canTakeBastetMerit, canTakeGrondrMerit, changeBastetPryio, changingBreedForSubfaction, GAROU_STARTING_RANKS, GAROU_TRIBES, getAnanasiStartingRankStatus, getBastetScorches, getBastetStartingRankStatus, getBastetYava, getGarouStartingRankStatus, getGrondrStartingRankStatus, getGurahlAuspiceStatus, isAnanasi2026, isBastet2026, isBreedAvailableForTribe, isGrondr2026, isGrondrInnateBane, isGurahl2026, isRatkin2026, isCorax2026, leaveAnanasi2026Creation, leaveBastet2026Creation, leaveGrondr2026Creation, leaveGurahl2026Creation, leaveRatkin2026Creation, leaveCorax2026Creation, powerTreesForRules, updateAnanasiInnateTrees, updateBastetInnateTrees, updateBastetUmbralAffinity, updateGrondrInnateTrees, updateGurahlInnateTrees, updateRatkinInnateTrees, updateCoraxInnateTrees, canShareShifterTree } from './data/shifterRules';
+import { applyGiftedKinfolkGrant, countProgressiveMerits, lastKinfolkAdjustedMeritPurchase, lastKinfolkPurchase } from './data/meritRules';
 
 // Helper function to load PDF files (works in web, Electron, and Capacitor)
 const loadPdfFile = async (filename) => {
@@ -438,7 +441,7 @@ const ShadowAccordComplete = () => {
   useEffect(() => {
     if (energyTypeMigrated.current || !characters.length || !gameData.subfactions.length) return;
     const fixed = characters.map(char => {
-      if (!char.subfaction || !char.stats) return char;
+      if (!char.subfaction || !char.stats || isAnanasi2026(char)) return char;
       const subfaction = gameData.subfactions.find(sf => sf.subfaction_id === char.subfaction);
       if (!subfaction?.energy_type) return char;
       const faction = gameData.factions.find(f => f.faction_id === char.faction);
@@ -469,7 +472,7 @@ const ShadowAccordComplete = () => {
   useEffect(() => {
     if (fundamentalPowersMigrated.current || !characters.length || !gameData.factions.length) return;
     const fixed = characters.map(char => {
-      if (!char.faction) return char;
+      if (!char.faction || isAnanasi2026(char) || isBastet2026(char) || isGrondr2026(char)) return char;
       const faction = gameData.factions.find(f => f.faction_id === char.faction);
       if (!faction?.fundamental_powers) return char;
       const factionPowers = faction.fundamental_powers.split('|');
@@ -1142,7 +1145,7 @@ malkavian,Malkavian,vampire,clan,Vitae,,,auspex|dementation|obfuscate
 nosferatu,Nosferatu,vampire,clan,Vitae,,,animalism|obfuscate|potence
 ratkin,Ratkin,shifter,fera,Gnosis,,,ratkin_gift
 ravnos,Ravnos,vampire,clan,Vitae,,,celerity|obfuscate|presence
-red_talon,Red Talon,shifter,tribe,Gnosis,Lupus only,,red_talon_gift
+red_talon,Red Talon,shifter,tribe,Gnosis,Cannot be Homid,,red_talon_gift
 salubri_healer,Salubri (Healer),vampire,clan,Vitae,,,auspex|fortitude|valeren_healer
 salubri_warrior,Salubri (Warrior),vampire,clan,Vitae,,,auspex|fortitude|valeren_warrior
 shadow_lord,Shadow Lord,shifter,tribe,Gnosis,,,shadow_lord_gift
@@ -1363,7 +1366,8 @@ herd,Herd,1,vampire,true,Source of vitae outside town,Can purchase multiple time
 hidden_amaranth,Hidden Amaranth,1,vampire,false,Always answer Sense Amaranth with Zero,
 hypnotist,Hypnotist,1,,false,Gain Hypnotism power for truth-telling,
 income,Income,1,,true,Gain 6 copper per check-in (or 1 Bit for wraiths),Can purchase multiple times
-kinfolk,Kinfolk,3,non-shifter,false,Related to shifter tribe - select specific tribe,Does not increase cost of future merits
+kinfolk,Kinfolk,3,non-shifter,false,Related to shifter tribe - select specific tribe,Counts toward the cost of future merits
+averted_yava,Averted Yava,1,shifter,false,Negates the first Yava weakness,
 lost_soul,Lost Soul,2,shifter|vampire,false,Option to become wraith when you die,
 medium,Medium,1,non-wraith,false,Can hear the Umbra,
 misplaced_heart,Misplaced Heart,1,vampire,false,Heart relocated to arm or leg - choose location,
@@ -1477,6 +1481,7 @@ specters_lore,Specters Lore,rare,lore_rare,,"","Knowledge of Specters and the tw
 ahl_i_batin,Ahl-i-Batin Lore,rare,lore_rare,,"","Knowledge of the Middle Eastern mage tradition and their mystical practices"
 ananasi_lore,Ananasi Lore,rare,lore_rare,,"","Knowledge of the werespider shapeshifters and their web of secrets"
 bagheera_lore,Bagheera Lore,rare,lore_rare,,"","Knowledge of the Bagheera werepanther tribe and their nobility"
+bastet_lore,Bastet Lore,rare,lore_rare,,"","Knowledge of Bastet society and gifts"
 bubasti_lore,Bubasti Lore,rare,lore_rare,,"","Knowledge of the Bubasti werecat tribe and their Egyptian heritage"
 celican_lore,Celican Lore,rare,lore_rare,,"","Knowledge of the Celican werecat tribe and their forest domains"
 swara_lore,Swara Lore,rare,lore_rare,,"","Knowledge of the Swara werecat tribe and their Asian territories"
@@ -1512,6 +1517,13 @@ pleasure,Pleasure,Joy|excitement|comfort`
   // ==================
   // DATA PARSING
   // ==================
+  const rulesCharacter = currentMode === 'creation' ? newCharacter : currentMode === 'character' ? characters[currentCharacterIndex] : null;
+  const ananasiRulesActive = isAnanasi2026(rulesCharacter);
+  const bastetRulesActive = isBastet2026(rulesCharacter);
+  const grondrRulesActive = isGrondr2026(rulesCharacter);
+  const gurahlRulesActive = isGurahl2026(rulesCharacter);
+  const ratkinRulesActive = isRatkin2026(rulesCharacter);
+  const coraxRulesActive = isCorax2026(rulesCharacter);
   const gameData = useMemo(() => {
     const parseCSV = (csvString) => {
       const lines = csvString.trim().split('\n');
@@ -1530,14 +1542,14 @@ pleasure,Pleasure,Joy|excitement|comfort`
       factions: parseCSV(gameDataCSV.factions),
       subfactions: parseCSV(gameDataCSV.subfactions),
       skills: parseCSV(gameDataCSV.skills),
-      powerTrees: parseCSV(gameDataCSV.powerTrees),
+      powerTrees: powerTreesForRules(parseCSV(gameDataCSV.powerTrees), ananasiRulesActive, bastetRulesActive, grondrRulesActive, gurahlRulesActive, ratkinRulesActive, coraxRulesActive),
       merits: parseCSV(gameDataCSV.merits),
       xpCosts: parseCSV(gameDataCSV.xpCosts),
       lores: parseCSV(gameDataCSV.lores),
       shadowArchetypes: parseCSV(gameDataCSV.shadowArchetypes),
       passions: parseCSV(gameDataCSV.passions)
     };
-  }, [gameDataCSV.factions, gameDataCSV.subfactions, gameDataCSV.skills, gameDataCSV.powerTrees, gameDataCSV.merits, gameDataCSV.xpCosts, gameDataCSV.lores, gameDataCSV.shadowArchetypes, gameDataCSV.passions]);
+  }, [gameDataCSV.factions, gameDataCSV.subfactions, gameDataCSV.skills, gameDataCSV.powerTrees, gameDataCSV.merits, gameDataCSV.xpCosts, gameDataCSV.lores, gameDataCSV.shadowArchetypes, gameDataCSV.passions, ananasiRulesActive, bastetRulesActive, grondrRulesActive, gurahlRulesActive, ratkinRulesActive, coraxRulesActive]);
 
   // Android-friendly scroll to top function
   const scrollToTop = useCallback(() => {
@@ -1591,6 +1603,7 @@ pleasure,Pleasure,Joy|excitement|comfort`
     player: '',
     faction: '',
     subfaction: '',
+    selectedChangingBreed: '',
     clan: '',
     breed: '',
     auspice: '',
@@ -1701,6 +1714,10 @@ pleasure,Pleasure,Joy|excitement|comfort`
       freeLoreIds.push(factionLoreId);
       console.log('Added faction lore:', factionLoreId);
     }
+    if (isBastet2026(character)) freeLoreIds.push('bastet_lore');
+    if (isBastet2026(character) && character.subfaction === 'bubasti' && character.bastetSenateLore) {
+      freeLoreIds.push('the_senate');
+    }
 
     // Assign wraith legion and guild lore
     if (character.faction === 'wraith') {
@@ -1723,7 +1740,7 @@ pleasure,Pleasure,Joy|excitement|comfort`
       // Check for tribal lore (Garou tribes)
       const tribalLoreId = `tribe_${character.subfaction}`;
       const tribalLore = gameData.lores.find(lore => lore.lore_id === tribalLoreId);
-      if (tribalLore) {
+      if (tribalLore && !isBastet2026(character)) {
         freeLoreIds.push(tribalLoreId);
         console.log('Added tribal lore:', tribalLoreId);
       }
@@ -1739,7 +1756,7 @@ pleasure,Pleasure,Joy|excitement|comfort`
       // Check for Fera lore (uses {fera_name}_lore pattern)
       const feraLoreId = `${character.subfaction}_lore`;
       const feraLore = gameData.lores.find(lore => lore.lore_id === feraLoreId);
-      if (feraLore) {
+      if (feraLore && !isBastet2026(character)) {
         freeLoreIds.push(feraLoreId);
         console.log('Added fera lore:', feraLoreId);
       }
@@ -1998,7 +2015,7 @@ pleasure,Pleasure,Joy|excitement|comfort`
     const updatedCharacter = { ...character, breed: breedId };
     
     // Update innate trees based on breed, auspice, and tribe
-    return updateShifterInnateTreeIds(updatedCharacter);
+    return isAnanasi2026(updatedCharacter) ? updateAnanasiInnateTrees(updatedCharacter) : isBastet2026(updatedCharacter) ? updateBastetInnateTrees(updatedCharacter) : isGrondr2026(updatedCharacter) ? updateGrondrInnateTrees(updatedCharacter) : updateShifterInnateTreeIds(updatedCharacter);
   };
 
   // Handle shifter auspice selection
@@ -2006,7 +2023,7 @@ pleasure,Pleasure,Joy|excitement|comfort`
     const updatedCharacter = { ...character, auspice: auspiceId };
     
     // Update innate trees based on breed, auspice, and tribe
-    return updateShifterInnateTreeIds(updatedCharacter);
+    return isAnanasi2026(updatedCharacter) ? updateAnanasiInnateTrees(updatedCharacter) : isBastet2026(updatedCharacter) ? updateBastetInnateTrees(updatedCharacter) : updateShifterInnateTreeIds(updatedCharacter);
   };
 
   // Update shifter innate tree IDs based on breed, auspice, and tribal selection
@@ -2035,19 +2052,6 @@ pleasure,Pleasure,Joy|excitement|comfort`
     }
     
     return { ...character, innateTreeIds };
-  };
-
-  // Check if breed is available for the selected tribe
-  const isBreedAvailableForTribe = (subfactionId, breedId) => {
-    const subfaction = gameData.subfactions.find(sf => sf.subfaction_id === subfactionId);
-    if (!subfaction || !subfaction.restrictions) return true;
-    
-    // Red Talons can only be Lupus
-    if (subfactionId === 'red_talon' && breedId !== 'lupus') {
-      return false;
-    }
-    
-    return true;
   };
 
   // =========================
@@ -2263,6 +2267,9 @@ pleasure,Pleasure,Joy|excitement|comfort`
   const calculateXPCost = useCallback((character, type, itemId, level = 1) => {
     // Merit cost calculation with progressive costs and first merit free for humans
     if (type === 'merit') {
+      if (itemId === 'kinfolk' && character.faction === 'human' && character.subfaction === 'kinfolk') {
+        return 0;
+      }
       // Delirium is always free for Commoners
       if (itemId === 'delirium' && character.subfaction === 'commoner') {
         return 0;
@@ -2271,22 +2278,11 @@ pleasure,Pleasure,Joy|excitement|comfort`
       const merit = gameData.merits.find(m => m.merit_id === itemId);
       if (!merit) return 0;
 
-      // Flat-cost merits (Kinfolk, Delirium): always 3 XP, never progressive, never free for humans
+      // Flat-cost merits are never progressive or free for humans
       // Exception: Delirium is free for Commoners (handled above)
       if (merit.special_notes?.includes('Does not increase cost of future merits')) return 3;
 
-      // Count total merit instances, excluding merits that don't affect progressive cost (e.g. Kinfolk)
-      const currentMeritCount = Object.entries(character.merits || {}).reduce((total, [meritId, quantity]) => {
-        const meritData = gameData.merits.find(m => m.merit_id === meritId);
-        if (!meritData || meritData.special_notes?.includes('Does not increase cost of future merits')) {
-          return total; // Skip merits flagged as non-progressive
-        }
-        if (meritData.can_purchase_multiple === 'true') {
-          return total + quantity; // Stackable merits count as their quantity
-        } else {
-          return total + 1; // Non-stackable merits count as 1
-        }
-      }, 0);
+      const currentMeritCount = countProgressiveMerits(character.merits, gameData.merits);
 
       // For humans, first merit is free; subsequent merits cost 3*slot (3, 6, 9...)
       // For non-humans, all merits cost 3*(slot+1) — 3, 6, 9...
@@ -2476,6 +2472,12 @@ pleasure,Pleasure,Joy|excitement|comfort`
 
   const getScorchedBy = (character) => {
     if (!character) return [];
+    if (isAnanasi2026(character)) return ANANASI_2026.scorches.map(type => `<${type}>`);
+    if (isBastet2026(character)) return getBastetScorches(character);
+    if (isGrondr2026(character)) return GRONDR_2026.scorches.map(type => `<${type}>`);
+    if (isGurahl2026(character)) return GURAHL_2026.scorches.map(type => `<${type}>`);
+    if (isCorax2026(character)) return CORAX_2026.scorches.map(type => `<${type}>`);
+    if (isRatkin2026(character)) return RATKIN_2026.scorches.map(type => `<${type}>`);
     const { faction, subfaction } = character;
     if (faction === 'shifter') {
       const scorches = ['<Fire>', '<Silver>', '<Wolfsbane>'];
@@ -2591,6 +2593,10 @@ pleasure,Pleasure,Joy|excitement|comfort`
   };
   
   const canAdvanceAtCheckIn = useCallback((character, type, itemId) => {
+    if (type === 'virtue' && isAnanasi2026(character)) return false;
+    if (type === 'merit' && !canTakeAnanasiMerit(character, itemId)) return false;
+    if (type === 'merit' && !canTakeBastetMerit(character, itemId)) return false;
+    if (type === 'merit' && !canTakeGrondrMerit(character, itemId)) return false;
     // For energy, check if we're at the faction-specific cap
     if (type === 'energy') {
       const energyCap = getEnergyCapForCharacter(character);
@@ -2610,13 +2616,13 @@ pleasure,Pleasure,Joy|excitement|comfort`
       case 'power':
         return character.powers[itemId] && character.powers[itemId][level];
       case 'merit':
-        return character.merits[itemId];
+        return character.merits[itemId] && !(itemId === 'kinfolk' && character.faction === 'human' && character.subfaction === 'kinfolk');
       case 'energy':
         return character.stats.energy > 1; // Can't reduce below 1
       case 'willpower':
         return character.stats.willpower > 1; // Can't reduce below 1
       case 'virtue':
-        return character.stats.virtue > 0; // Can't reduce below 0
+        return !isAnanasi2026(character) && character.stats.virtue > 0; // Can't reduce below 0
       case 'lore':
         // Defensive programming: ensure lores is an array
         const loresArray = Array.isArray(character.lores) ? character.lores : 
@@ -2639,16 +2645,22 @@ pleasure,Pleasure,Joy|excitement|comfort`
         return calculateXPCost(character, 'power', itemId, level);
       case 'merit': {
         const merit = gameData.merits.find(m => m.merit_id === itemId);
-        // Flat-cost merits (Kinfolk, Delirium, etc.): refund 3 XP, or 0 if it was free
+        if (itemId === 'kinfolk') {
+          const purchaseIndex = lastKinfolkPurchase(character.advancementHistory);
+          return purchaseIndex === -1 ? 3 : character.advancementHistory[purchaseIndex].cost;
+        }
+        // Flat-cost merits refund 3 XP, or 0 if they were free
         if (merit?.special_notes?.includes('Does not increase cost of future merits')) {
           if (itemId === 'delirium' && character.subfaction === 'commoner') return 0;
           return 3;
         }
+        const adjustedPurchaseIndex = lastKinfolkAdjustedMeritPurchase(character.advancementHistory);
+        if (adjustedPurchaseIndex !== -1) return character.advancementHistory[adjustedPurchaseIndex].cost;
         // Progressive merits: refund = cost of the last slot occupied
         // Compute total progressive merit instances (all non-flat merits) including this one
         const totalProgressiveInstances = Object.entries(character.merits || {}).reduce((total, [mid, qty]) => {
           const md = gameData.merits.find(m => m.merit_id === mid);
-          if (!md || md.special_notes?.includes('Does not increase cost of future merits')) return total;
+          if (mid === 'kinfolk' || !md || md.special_notes?.includes('Does not increase cost of future merits')) return total;
           return total + (md.can_purchase_multiple === 'true' ? qty : 1);
         }, 0);
         if (character.faction === 'human') {
@@ -2724,15 +2736,13 @@ pleasure,Pleasure,Joy|excitement|comfort`
       return level === currentLevel + 1;
     }
     
-    // Shifters use new flexible system during character creation
-    if (character.faction === 'shifter' && character.checkInCount === 0) {
-      // For character creation, use the new flexible system
-      return true; // Will be handled by the new UI component
-    }
-    
-    // Shifters and Gifted Kinfolk can learn any level as long as they don't already have it
-    if (character.faction === 'shifter' || (character.faction === 'human' && character.subfaction === 'kinfolk')) {
-      return level <= 3 && !currentLevels[level];
+    const isGiftUser = character.faction === 'shifter' || (character.faction === 'human' && character.subfaction === 'kinfolk');
+    const giftTree = gameData.powerTrees.find(tree => tree.tree_id === treeId && tree.faction === 'shifter');
+    if (isGiftUser && giftTree) {
+      if (!canShareShifterTree(character, giftTree)) return false;
+      const giftTreeIds = new Set(gameData.powerTrees.filter(tree => tree.faction === 'shifter').map(tree => tree.tree_id));
+      const gifts = Object.fromEntries(Object.entries(character.powers || {}).filter(([id]) => giftTreeIds.has(id)));
+      return !currentLevels[level] && canAddGiftLevel(gifts, level);
     }
     
     // Others must learn sequentially
@@ -2751,6 +2761,9 @@ pleasure,Pleasure,Joy|excitement|comfort`
     }
 
     return gameData.merits.filter(merit => {
+      if (!canTakeAnanasiMerit(character, merit.merit_id)) return false;
+      if (!canTakeBastetMerit(character, merit.merit_id)) return false;
+      if (!canTakeGrondrMerit(character, merit.merit_id)) return false;
       // If no restrictions, merit is available to all
       if (!merit.faction_restriction) return true;
       
@@ -2828,7 +2841,7 @@ pleasure,Pleasure,Joy|excitement|comfort`
       try {
         // Find the character in the array to get database ID
         const characterToDelete = characters.find(c => c.id === characterId || c._id === characterId);
-        if (characterToDelete && (characterToDelete._id || characterToDelete.id.startsWith('api_'))) {
+        if (characterToDelete && (characterToDelete._id || String(characterToDelete.id).startsWith('api_'))) {
           // Delete from cloud/database
           const dbId = characterToDelete._id || characterToDelete.id.replace('api_', '');
           await charactersAPI.delete(dbId);
@@ -2911,7 +2924,11 @@ pleasure,Pleasure,Joy|excitement|comfort`
           level,
           cost,
           timestamp: newLastModified,
-          redundant: cost === 0
+          redundant: cost === 0,
+          ...(type === 'merit' && itemId === 'kinfolk' ? { kinfolkPurchase: true } : {}),
+          ...(type === 'merit' && character.merits?.kinfolk &&
+            !gameData.merits.find(merit => merit.merit_id === itemId)?.special_notes?.includes('Does not increase cost of future merits')
+            ? { kinfolkAdjusted: true } : {})
         }
       ]
     };
@@ -2949,6 +2966,32 @@ pleasure,Pleasure,Joy|excitement|comfort`
         };
         break;
       case 'power':
+        const isRatkinGift = ['ratkin_homid', 'ratkin_rodens', 'ratkin_natus', 'knife_skulker', 'shadow_seer', 'tunnel_runner', 'warrior_ratkin', 'children_of_rat'].includes(itemId);
+        const isRatkinOrRatkinKin = characterUpdate.subfaction === 'ratkin' || characterUpdate.originalSubfaction === 'ratkin';
+        if (isRatkinGift && characterUpdate.faction === 'shifter' && !isRatkinOrRatkinKin) {
+          const hasRatkinMadness = characterUpdate.selfNerfs?.some(nerf => nerf.type === 'derangement' && nerf.source === 'ratkin_madness');
+          if (!hasRatkinMadness) {
+            const derangementList = ['Amnesia', 'Aphasia', 'Melancholia', 'Delusional', 'Masochism', 'Megalomania', 'Multiple Personality Disorder', 'Obsessive Compulsion', 'Paranoia', 'Regression', 'Schizophrenia', 'Synesthesia'];
+            const selected = prompt(`Learning a Ratkin gift causes Ratkin Madness. Choose a derangement:\n\n${derangementList.map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\nEnter the number 1-12:`);
+            const index = parseInt(selected, 10) - 1;
+            if (index >= 0 && index < derangementList.length) {
+              characterUpdate = {
+                ...characterUpdate,
+                selfNerfs: [...(characterUpdate.selfNerfs || []), {
+                  id: Date.now(),
+                  name: `Deranged - ${derangementList[index]}`,
+                  description: `Character gained Ratkin Madness after learning a Ratkin gift.`,
+                  type: 'derangement',
+                  category: 'Deranged',
+                  source: 'ratkin_madness'
+                }]
+              };
+            } else {
+              alert('A valid derangement is required for learning a Ratkin gift. Advancement cancelled.');
+              return character;
+            }
+          }
+        }
         // Check for Dementation tree Malkavian derangement requirement
         if (itemId === 'dementation') {
           const hasMalkavianDerangement = characterUpdate.selfNerfs?.some(nerf => 
@@ -3001,7 +3044,7 @@ pleasure,Pleasure,Joy|excitement|comfort`
           'daimoinon' // Baali vampire tree
         ];
         
-        if (permataintedTrees.includes(itemId)) {
+        if (permataintedTrees.includes(itemId) && !isGrondrInnateBane(characterUpdate, itemId)) {
           // Check if character is already Permatainted
           const isAlreadyPermatainted = characterUpdate.selfNerfs?.some(nerf => 
             nerf.name === 'Permatainted'
@@ -3171,6 +3214,7 @@ pleasure,Pleasure,Joy|excitement|comfort`
             }
           };
         }
+        if (itemId === 'umbral_affinity') characterUpdate = updateBastetUmbralAffinity(characterUpdate, true);
         break;
       case 'energy':
         characterUpdate = {
@@ -3245,6 +3289,18 @@ pleasure,Pleasure,Joy|excitement|comfort`
       xpSpent: newXpSpent,
       lastModified: newLastModified
     };
+
+    if (type === 'merit') {
+      const merit = gameData.merits.find(entry => entry.merit_id === itemId);
+      const adjustedPurchaseIndex = itemId === 'kinfolk'
+        ? lastKinfolkPurchase(character.advancementHistory)
+        : lastKinfolkAdjustedMeritPurchase(character.advancementHistory);
+      if (!merit?.special_notes?.includes('Does not increase cost of future merits') && adjustedPurchaseIndex !== -1) {
+        characterUpdate.advancementHistory = character.advancementHistory.map((entry, index) =>
+          index === adjustedPurchaseIndex ? { ...entry, refunded: true } : entry
+        );
+      }
+    }
 
     // Record in XP history — always for virtue (even 0 XP), otherwise only when refund > 0
     if (refund > 0 || type === 'virtue') {
@@ -3327,6 +3383,7 @@ pleasure,Pleasure,Joy|excitement|comfort`
             merits: remainingMerits
           };
         }
+        if (itemId === 'umbral_affinity') characterUpdate = updateBastetUmbralAffinity(characterUpdate, false);
         break;
       case 'energy':
         if (characterUpdate.stats.energy > 1) {
@@ -3382,12 +3439,14 @@ pleasure,Pleasure,Joy|excitement|comfort`
   // IMPORT/EXPORT SYSTEM
   // ==========================
   const generateCharacterSheet = useCallback((character) => {
+    const sheetTrees = powerTreesForRules(gameData.powerTrees, isAnanasi2026(character), isBastet2026(character), isGrondr2026(character));
+    const treeName = id => sheetTrees.find(tree => tree.tree_id === id)?.tree_name || formatDisplayText(id);
     return `SHADOW ACCORD CHARACTER SHEET
 
 === BASIC INFORMATION ===
 Name: ${character.name}
 Player: ${character.player}
-Faction: ${formatDisplayText(character.faction)}
+Faction: ${isAnanasi2026(character) ? 'Ananasi [Shifter]' : isBastet2026(character) ? 'Bastet [Shifter]' : isGrondr2026(character) ? 'Grondr [Shifter]' : isGurahl2026(character) ? 'Gurahl [Shifter]' : isRatkin2026(character) ? 'Ratkin [Shifter]' : isCorax2026(character) ? 'Corax [Shifter]' : formatDisplayText(character.faction)}
 Subfaction: ${formatDisplayText(character.subfaction)}${character.faction === 'wraith' && character.legion ? `
 Legion: ${formatDisplayText(character.legion)}` : ''}${character.faction === 'wraith' && character.guild ? `
 Guild: ${formatDisplayText(character.guild)}` : ''}${character.faction === 'wraith' && character.selectedPassions && character.selectedPassions.length > 0 ? `
@@ -3395,18 +3454,24 @@ Passions: ${character.selectedPassions.map(passionId => {
   const passion = gameData.passions.find(p => p.passion_id === passionId);
   return passion ? passion.passion_name : passionId;
 }).join(', ')}` : ''}${character.breed ? `
-Breed: ${formatDisplayText(character.breed)}` : ''}${character.auspice ? `
-Auspice: ${formatDisplayText(character.auspice)}` : ''}
+Breed: ${treeName(character.breed)}` : ''}${character.auspice ? `
+${isAnanasi2026(character) ? 'Ananasi Faction' : isBastet2026(character) ? 'Pryio' : 'Auspice'}: ${treeName(character.auspice)}` : ''}${isAnanasi2026(character) ? `
+Aspect: ${treeName(character.ananasiAspect)}
+Purpose: ${ANANASI_2026.purposes[character.ananasiAspect]?.[character.auspice] || ''}
+Patron: ${character.patron || ''}` : ''}
 Campaign: ${character.campaign || 'None'}
 Created: ${new Date(character.created).toLocaleDateString()}
 
 === STATS ===
-Energy: ${character.stats.energy}/${character.stats.maxEnergy}
+${character.stats.energyType || 'Energy'}: ${character.stats.energy}/${character.stats.maxEnergy}
 Willpower: ${character.stats.willpower}
-Virtue: ${character.stats.virtue}${character.faction === 'vampire' && character.generation ? `
+${isAnanasi2026(character) ? '' : `Virtue: ${character.stats.virtue}`}${character.faction === 'vampire' && character.generation ? `
 Generation: ${character.generation}` : ''}${character.faction === 'shifter' && character.rank ? `
-Rank: ${character.rank}` : ''}${character.faction === 'vampire' && character.amaranthCount && character.amaranthCount > 0 ? `
-Amaranth Count: ${character.amaranthCount}` : ''}
+Rank: ${isGrondr2026(character) && character.grondrRankName ? `${character.grondrRankName} (${character.rank})` : character.rank}` : ''}${character.faction === 'vampire' && character.amaranthCount && character.amaranthCount > 0 ? `
+Amaranth Count: ${character.amaranthCount}` : ''}${isBastet2026(character) ? `
+Scorched: ${getBastetScorches(character).join(', ')}
+${getBastetYava(character).map((yava, index) => `Yava ${index + 1}: ${yava.active ? yava.description : 'Averted'}`).join('\n')}${BASTET_2026.tribes[character.subfaction]?.advantage ? `
+Advantage: ${BASTET_2026.tribes[character.subfaction].advantage}` : ''}` : ''}
 Available XP: ${character.totalXP}
 XP Spent: ${character.xpSpent}
 Check-ins: ${character.checkInCount}
@@ -3432,7 +3497,7 @@ ${character.notes}
 
 Generated by Shadow Accord Character Builder v${currentVersion}
 `;
-  }, [gameData.merits, gameData.passions, currentVersion, formatDisplayText]);
+  }, [gameData.merits, gameData.passions, gameData.powerTrees, currentVersion, formatDisplayText]);
 
   // Test character creation for debugging and troubleshooting
   const createTestCharacter = useCallback(async () => {
@@ -3560,6 +3625,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
   }, [cloudCreateCharacter]);
 
   const exportCharacter = useCallback((character, format = 'json') => {
+    const exportPowerTrees = powerTreesForRules(gameData.powerTrees, isAnanasi2026(character), isBastet2026(character), isGrondr2026(character));
     const exportData = {
       character,
       exported: new Date().toISOString(),
@@ -3821,7 +3887,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                   'Silver Armor', 'Silver Tongue', 'Smell Fear', 'Step Sideways', 'Taint', 'Telepathy',
                   'Temporary Angst', 'Tentacles', 'Test Faction', 'Test Blood Bond', 'Test Vitae',
                   'Totemic Form', 'Toughness', 'Umbra Drain', 'Umbra Sight', 'Vengeance of Samiel',
-                  'Venom Blood', 'Venomous Bite', 'Visions', 'War Form', 'Wither'
+                  'Poison Blood', 'Venom Blood', 'Venomous Bite', 'Visions', 'War Form', 'Wither'
                 ];
                 
                 // 1 Energy Cost
@@ -3859,7 +3925,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                 
                 // 4 Energy Cost
                 const fourEnergyCost = [
-                  'Conditioning', 'Hasty Escape', 'Meld'
+                  'Conditioning', 'Hasty Escape', 'Mass Body Wrack', 'Meld'
                 ];
                 
                 // 1 Virtue Cost
@@ -3868,6 +3934,11 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                 ];
                 
                 // Special cases
+                if (power === 'Absorb Magic' || power === 'Claws' || power === 'Sense Fae') return 'None';
+                if (isBastet2026(character) && (power === '<Fire> Weapon' || power === '<Light> Claws')) return '1 Energy';
+                if (power === 'Mass Hallucination') return '3 Energy';
+                if (isAnanasi2026(character) && power.startsWith('Meld <')) return '4 Energy';
+                if (isAnanasi2026(character) && power.startsWith('Mimic <')) return '1 Energy';
                 if (power === 'War Form' || power === 'Step Sideways') {
                   return 'Req. 1+ Energy';
                 }
@@ -3889,7 +3960,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                 } else if (fourEnergyCost.includes(power)) {
                   return '4 Energy';
                 } else if (oneVirtueCost.includes(power)) {
-                  return '1 Virtue';
+                  return isAnanasi2026(character) ? '2 Blood' : '1 Virtue';
                 } else {
                   return 'Variable';
                 }
@@ -3922,14 +3993,15 @@ Generated by Shadow Accord Character Builder v${currentVersion}
             // ===== BASIC CHARACTER INFORMATION =====
             setFormField('Player Name', character.player || '');
             setFormField('Character Name', character.name || '');
-            setFormField('FactionRow1', formatDisplayText(character.faction || ''));
+            setFormField('FactionRow1', isAnanasi2026(character) ? 'Ananasi [Shifter]' : isBastet2026(character) ? 'Bastet [Shifter]' : isGrondr2026(character) ? 'Grondr [Shifter]' : isGurahl2026(character) ? 'Gurahl [Shifter]' : isRatkin2026(character) ? 'Ratkin [Shifter]' : isCorax2026(character) ? 'Corax [Shifter]' : formatDisplayText(character.faction || ''));
             
             // Fill subfactions (special handling for shifters)
             if (character.faction === 'shifter') {
               // For shifters: Tribe in field 1, Breed in field 2, Auspice in field 3
-              setFormField('Subfaction1', formatDisplayText(character.tribe || character.subfaction || ''));
-              setFormField('Subfaction2', formatDisplayText(character.breed || ''));
-              setFormField('Subfaction3', formatDisplayText(character.auspice || ''));
+              const ananasiTreeName = id => exportPowerTrees.find(tree => tree.tree_id === id)?.tree_name || '';
+              setFormField('Subfaction1', isAnanasi2026(character) ? `Ananasi / ${ananasiTreeName(character.ananasiAspect)}` : isGrondr2026(character) ? '' : formatDisplayText(character.tribe || character.subfaction || ''));
+              setFormField('Subfaction2', isAnanasi2026(character) || isBastet2026(character) || isGrondr2026(character) ? ananasiTreeName(character.breed) : formatDisplayText(character.breed || ''));
+              setFormField('Subfaction3', isGrondr2026(character) ? ananasiTreeName(character.grondrBaneTree) : isAnanasi2026(character) || isBastet2026(character) ? ananasiTreeName(character.auspice) : formatDisplayText(character.auspice || ''));
               console.log('Shifter subfactions:', {
                 tribe: character.tribe || character.subfaction,
                 breed: character.breed,
@@ -3978,7 +4050,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
             // Fill Gen/Rank only for shifters (rank) and vampires (generation)
             let genRankValue = '';
             if (character.faction === 'shifter' && character.rank) {
-              genRankValue = character.rank;
+              genRankValue = isGrondr2026(character) && character.grondrRankName ? `${character.grondrRankName} (${character.rank})` : character.rank;
             } else if (character.faction === 'vampire' && character.generation) {
               genRankValue = String(character.generation);
             }
@@ -4016,7 +4088,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
             setFormField('Energy Amount', character.stats?.energy ? String(character.stats.energy) : '');
             setFormField('Energy Type', character.stats?.energyType || 'Energy');
             const virtueTypeNames = { vampire: 'Road', shifter: 'Rage', human: 'Humanity', wraith: 'Angst' };
-            setFormField('Virtue', virtueTypeNames[character.faction] || '');
+            setFormField('Virtue', isAnanasi2026(character) ? '' : virtueTypeNames[character.faction] || '');
             setFormField('Devoured', character.amaranthCount ? String(character.amaranthCount) : '');
 
             // Fill Willpower dots (WP1, WP2, etc.)
@@ -4042,7 +4114,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
             if (character.innateTreeIds && character.innateTreeIds.length > 0 && gameData.powerTrees) {
               character.innateTreeIds.forEach((treeId, index) => {
                 if (index < 3) { // Only first 3 innate trees (fields 1-3)
-                  const tree = gameData.powerTrees.find(t => t.tree_id === treeId);
+                  const tree = exportPowerTrees.find(t => t.tree_id === treeId);
                   if (tree) {
                     // Fill tree name in Innates fields 1-3
                     const treeFieldName = `Innates ${index + 1}`;
@@ -4081,7 +4153,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
               
               // First half: Fill "Learned Powers" fields (1-23) with first 23 learned trees
               learnedTrees.slice(0, 23).forEach((treeId, index) => {
-                const tree = gameData.powerTrees.find(t => t.tree_id === treeId);
+                const tree = exportPowerTrees.find(t => t.tree_id === treeId);
                 const learnedFieldIndex = index + 1; // Learned Powers 1-23
                 
                 if (tree) {
@@ -4112,7 +4184,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
               
               // Second half: Fill Row0-Row21 fields with remaining learned trees (up to 22 more)
               learnedTrees.slice(23, 45).forEach((treeId, index) => {
-                const tree = gameData.powerTrees.find(t => t.tree_id === treeId);
+                const tree = exportPowerTrees.find(t => t.tree_id === treeId);
                 if (tree) {
                   const rowFieldName = `Row${index}`;
                   const dormantSuffix = isTreeDormant(character, tree) ? ' (Dormant)' : '';
@@ -4180,9 +4252,9 @@ Generated by Shadow Accord Character Builder v${currentVersion}
               learnedTrees.forEach((treeId, index) => {
                 const checkboxIndex = index + 1; // Checkboxes 1-45
                 if (checkboxIndex <= 45) { // Only use checkboxes 1-45
-                  const tree = gameData.powerTrees.find(t => t.tree_id === treeId);
+                  const tree = exportPowerTrees.find(t => t.tree_id === treeId);
                   if (tree) {
-                    const isCorrupt = CORRUPT_GROUPS.has(tree.group);
+                    const isCorrupt = CORRUPT_GROUPS.has(tree.group) && !isGrondrInnateBane(character, tree.tree_id);
                     
                     if (isCorrupt) {
                       const checkboxFieldName = `Check Box${checkboxIndex}`;
@@ -4229,7 +4301,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
 
               if (character.powers && gameData.powerTrees) {
               Object.keys(character.powers || {}).forEach(treeId => {
-                const tree = gameData.powerTrees.find(t => t.tree_id === treeId);
+                const tree = exportPowerTrees.find(t => t.tree_id === treeId);
                 if (tree && treeIndex <= 33) {
                   const powers = character.powers[treeId];
                   
@@ -4503,8 +4575,13 @@ Generated by Shadow Accord Character Builder v${currentVersion}
             const scorchLines = scorches.length ? [`Scorched: ${scorches.join(', ')}`] : [];
             const clanCurse = getClanCurse(character.subfaction);
             const curseLines = clanCurse ? [`Clan Curse: ${clanCurse}`] : [];
+            const ananasiPurpose = isAnanasi2026(character) ? ANANASI_2026.purposes[character.ananasiAspect]?.[character.auspice] : null;
+            const purposeLines = ananasiPurpose ? [`Purpose: ${ananasiPurpose}`] : [];
+            const yavaLines = isBastet2026(character) ? getBastetYava(character).map((yava, index) => `Yava ${index + 1}: ${yava.active ? yava.description : 'Averted'}`) : [];
+            const bastetAdvantage = isBastet2026(character) && BASTET_2026.tribes[character.subfaction]?.advantage;
+            const advantageLines = bastetAdvantage ? [`Advantage: ${bastetAdvantage}`] : [];
             const noteLines = character.notes ? character.notes.split('\n') : [];
-            const allNoteLines = [...traitLines, ...scorchLines, ...curseLines, ...noteLines];
+            const allNoteLines = [...traitLines, ...scorchLines, ...curseLines, ...purposeLines, ...advantageLines, ...yavaLines, ...noteLines];
             allNoteLines.forEach((line, index) => {
               if (index < 6) { // Attunement  NotesRow1 through Attunement  NotesRow6
                 setFormField(`Attunement  NotesRow${index + 1}`, line);
@@ -4574,12 +4651,13 @@ Generated by Shadow Accord Character Builder v${currentVersion}
   // =====================
   useEffect(() => {
     if (autoSave) {
-      const saveData = {
-        settings: { darkMode, accessibility },
-        lastSaved: new Date().toISOString()
-      };
-      localStorage.setItem('shadowAccordPhase8', JSON.stringify(saveData));
-      setLastSaved(new Date().toISOString());
+      try {
+        const savedAt = new Date().toISOString();
+        saveSettings(localStorage, { darkMode, accessibility }, savedAt);
+        setLastSaved(savedAt);
+      } catch (error) {
+        console.error('Failed to save settings:', error);
+      }
     }
   }, [darkMode, accessibility, autoSave]);
 
@@ -4964,8 +5042,34 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                     <button
                       key={faction.faction_id}
                       onClick={() => {
-                        const updated = handleFactionChange(newCharacter, faction.faction_id);
-                        setNewCharacter(updated);
+                        if (!factionChangeCreationMode && (isAnanasi2026(newCharacter) || isBastet2026(newCharacter) || isGrondr2026(newCharacter)) && Object.keys(newCharacter.powers || {}).length > 0 &&
+                            !window.confirm('Changing faction clears the selected starting gifts. Continue?')) return;
+                        let baseCharacter = !factionChangeCreationMode && newCharacter.faction === 'human' && faction.faction_id !== 'human'
+                          ? applyGiftedKinfolkGrant(newCharacter, '', gameData.merits)
+                          : newCharacter;
+                        if (!factionChangeCreationMode && isAnanasi2026(baseCharacter)) {
+                          baseCharacter = leaveAnanasi2026Creation(baseCharacter);
+                        }
+                        if (!factionChangeCreationMode && isBastet2026(baseCharacter)) {
+                          baseCharacter = leaveBastet2026Creation(baseCharacter);
+                        }
+                        if (!factionChangeCreationMode && isGrondr2026(baseCharacter)) {
+                          baseCharacter = leaveGrondr2026Creation(baseCharacter);
+                        }
+                        if (!factionChangeCreationMode && isGurahl2026(baseCharacter)) {
+                          baseCharacter = leaveGurahl2026Creation(baseCharacter);
+                        }
+                        if (!factionChangeCreationMode && isRatkin2026(baseCharacter)) {
+                          baseCharacter = leaveRatkin2026Creation(baseCharacter);
+                        }
+                        if (!factionChangeCreationMode && isCorax2026(baseCharacter)) {
+                          baseCharacter = leaveCorax2026Creation(baseCharacter);
+                        }
+                        if (!factionChangeCreationMode && newCharacter.faction === 'shifter') {
+                          baseCharacter = applyGarouTribeFundamentals(baseCharacter, '');
+                        }
+                        const updated = handleFactionChange(baseCharacter, faction.faction_id);
+                        setNewCharacter({ ...updated, selectedChangingBreed: '' });
                       }}
                       className={`p-3 rounded-lg border transition-all ${
                         newCharacter.faction === faction.faction_id
@@ -4997,10 +5101,10 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                       <span className="text-gray-400">{newCharacter.stats.energyType}:</span>
                       <span className="float-right font-medium">{newCharacter.stats.energy}</span>
                     </div>
-                    <div className="p-3 bg-gray-700 bg-opacity-50 rounded">
+                    {!isAnanasi2026(newCharacter) && <div className="p-3 bg-gray-700 bg-opacity-50 rounded">
                       <span className="text-gray-400">{newCharacter.stats.virtueType}:</span>
                       <span className="float-right font-medium">{newCharacter.stats.virtue}</span>
-                    </div>
+                    </div>}
                   </div>
                   {newCharacter.fundamentalPowers.length > 0 && (
                     <div className="mt-3 p-3 border-t border-gray-700">
@@ -5020,9 +5124,71 @@ Generated by Shadow Accord Character Builder v${currentVersion}
           );
 
         case 1: // Subfaction Selection
+          const choosingChangingBreed = newCharacter.faction === 'shifter' && !factionChangeCreationMode;
+          const changingBreed = SHIFTER_CHANGING_BREEDS.find(group => group.id === newCharacter.selectedChangingBreed);
+          if (choosingChangingBreed && !changingBreed) {
+            return (
+              <div className="space-y-4">
+                <h3 className="text-2xl font-bold mb-2">Choose Changing Breed</h3>
+                <div className="grid md:grid-cols-2 gap-2">
+                  {SHIFTER_CHANGING_BREEDS.map(group => (
+                    <button key={group.id} disabled={group.unavailable}
+                      onClick={() => {
+                        const previousGroup = changingBreedForSubfaction(newCharacter.subfaction);
+                        const switching = previousGroup && previousGroup !== group.id;
+                        const hasBreedFlaws = (newCharacter.selfNerfs || []).some(nerf => ['natus', 'black_spiral_dancer', 'fallen_fera'].includes(nerf.source));
+                        if (switching && (Object.keys(newCharacter.powers || {}).length > 0 || hasBreedFlaws) &&
+                            !window.confirm('Changing breed clears selected starting gifts and breed-specific flaws. Continue?')) return;
+                        let updated = newCharacter;
+                        if (switching) {
+                          updated = leaveAnanasi2026Creation(updated);
+                          updated = leaveBastet2026Creation(updated);
+                          updated = leaveGrondr2026Creation(updated);
+                          updated = leaveGurahl2026Creation(updated);
+                          updated = leaveRatkin2026Creation(updated);
+                          updated = leaveCorax2026Creation(updated);
+                          updated = leaveFallenFera2026Creation(updated);
+                          updated = applyGarouTribeFundamentals(updated, '');
+                          updated = {
+                            ...handleFactionChange(updated, 'shifter'),
+                            breed: '', auspice: '', rank: '', innateTreeIds: [], powers: {},
+                            selfNerfs: (updated.selfNerfs || []).filter(nerf => !['natus', 'black_spiral_dancer', 'fallen_fera'].includes(nerf.source)),
+                          };
+                        }
+                        if (group.id === 'ananasi') {
+                          updated = beginAnanasi2026Creation(updated);
+                        } else if (group.id === 'grondr') {
+                          updated = beginGrondr2026Creation(updated);
+                        } else if (group.id === 'gurahl') {
+                          updated = beginGurahl2026Creation(updated);
+                        } else if (group.id === 'ratkin') {
+                          updated = beginRatkin2026Creation(updated);
+                        } else if (group.id === 'corax') {
+                          updated = beginCorax2026Creation(updated);
+                        } else if (group.id === 'fallen_fera') {
+                          updated = beginFallenFera2026Creation(updated);
+                        } else if (group.direct && (switching || !previousGroup)) {
+                          updated = handleSubfactionChange(updated, group.subfactions[0]);
+                        }
+                        setNewCharacter({ ...updated, selectedChangingBreed: group.id });
+                        scrollToTop();
+                      }}
+                      className="p-3 rounded-lg border-2 border-gray-600 text-left hover:border-gray-400 disabled:opacity-50 disabled:cursor-not-allowed">
+                      <span className="font-bold text-lg">{group.name}</span>
+                      {group.legacy && <span className="block text-sm text-yellow-400">Legacy rules</span>}
+                      {group.unavailable && <span className="block text-sm text-gray-400">2026 rules unavailable</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          }
           const availableSubfactions = gameData.subfactions.filter(
-            sf => sf.faction_id === newCharacter.faction && !ST_ONLY_SUBFACTIONS.has(sf.subfaction_id)
+            sf => sf.faction_id === newCharacter.faction && (!ST_ONLY_SUBFACTIONS.has(sf.subfaction_id) ||
+              (!factionChangeCreationMode && newCharacter.faction === 'shifter' && ['khan', 'simba'].includes(sf.subfaction_id))) &&
+              (!choosingChangingBreed || changingBreed.subfactions.includes(sf.subfaction_id))
           );
+          if (choosingChangingBreed) availableSubfactions.sort((first, second) => first.subfaction_name.localeCompare(second.subfaction_name));
           
           // For wraiths, separate legions and guilds
           const availableLegions = newCharacter.faction === 'wraith' 
@@ -5041,6 +5207,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
               ) : (
                 <h3 className="text-2xl font-bold mb-2">Choose Subfaction</h3>
               )}
+              {choosingChangingBreed && <p className="text-sm text-gray-400">Changing Breed: {changingBreed.name}{changingBreed.legacy ? ' (legacy rules)' : ''}</p>}
               
               {/* Legion Selection for Wraiths */}
               {newCharacter.faction === 'wraith' && availableLegions.length > 0 && (
@@ -5107,14 +5274,40 @@ Generated by Shadow Accord Character Builder v${currentVersion}
               )}
               
               {/* Non-Wraith Subfaction Selection */}
-              {newCharacter.faction !== 'wraith' && availableSubfactions.length > 0 && (
+              {newCharacter.faction !== 'wraith' && availableSubfactions.length > 0 && (!choosingChangingBreed || !changingBreed.direct) && (
                 <div className="grid md:grid-cols-2 gap-2">
                   {availableSubfactions.map(subfaction => (
                   <button
                     key={subfaction.subfaction_id}
                     onClick={() => {
-                      const updated = handleSubfactionChange(newCharacter, subfaction.subfaction_id);
-                      setNewCharacter(updated);
+                      const selectingShifter = !factionChangeCreationMode && newCharacter.faction === 'shifter';
+                      const targetAnanasi = selectingShifter && subfaction.subfaction_id === 'ananasi';
+                      const targetBastet = selectingShifter && !!BASTET_2026.tribes[subfaction.subfaction_id];
+                      const switchingBuild = selectingShifter && (
+                        isAnanasi2026(newCharacter) !== targetAnanasi || isBastet2026(newCharacter) !== targetBastet ||
+                        (isBastet2026(newCharacter) && targetBastet && newCharacter.subfaction !== subfaction.subfaction_id)
+                      );
+                      if (switchingBuild && Object.keys(newCharacter.powers || {}).length > 0 &&
+                          !window.confirm('Changing this selection clears the selected starting gifts. Continue?')) return;
+                      let baseCharacter = newCharacter;
+                      if (isAnanasi2026(baseCharacter) && !targetAnanasi) baseCharacter = leaveAnanasi2026Creation(baseCharacter);
+                      if (isBastet2026(baseCharacter) && !targetBastet) baseCharacter = leaveBastet2026Creation(baseCharacter);
+                      if (targetAnanasi) {
+                        setNewCharacter(beginAnanasi2026Creation(applyGarouTribeFundamentals(baseCharacter, '')));
+                        return;
+                      }
+                      if (targetBastet) {
+                        setNewCharacter(beginBastet2026Creation(applyGarouTribeFundamentals(baseCharacter, ''), subfaction.subfaction_id));
+                        return;
+                      }
+                      const updated = handleSubfactionChange(baseCharacter, subfaction.subfaction_id);
+                      if (!factionChangeCreationMode && newCharacter.faction === 'human') {
+                        setNewCharacter(applyGiftedKinfolkGrant(updated, subfaction.subfaction_id, gameData.merits));
+                      } else if (!factionChangeCreationMode && newCharacter.faction === 'shifter') {
+                        setNewCharacter(applyGarouTribeFundamentals(updated, subfaction.subfaction_id));
+                      } else {
+                        setNewCharacter(updated);
+                      }
                     }}
                     className={`p-3 rounded-lg border-2 transition-all text-left ${
                       newCharacter.subfaction === subfaction.subfaction_id
@@ -5123,6 +5316,18 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                     }`}
                   >
                     <h4 className="font-bold text-xl capitalize mb-2">{subfaction.subfaction_name}</h4>
+                    {choosingChangingBreed && changingBreed.id === 'bastet' && BASTET_2026.tribes[subfaction.subfaction_id] && (
+                      <div className="text-sm space-y-1 mb-2">
+                        <p className="text-green-400">Tribe fundamentals: {BASTET_2026.tribes[subfaction.subfaction_id].fundamentals.join(', ') || 'None'}</p>
+                        {BASTET_2026.tribes[subfaction.subfaction_id].advantage && <p className="text-green-400">Advantage: {BASTET_2026.tribes[subfaction.subfaction_id].advantage}</p>}
+                        {BASTET_2026.tribes[subfaction.subfaction_id].yava.map((weakness, index) => (
+                          <p key={index} className="text-yellow-400">Yava {index + 1}: {weakness}</p>
+                        ))}
+                      </div>
+                    )}
+                    {newCharacter.faction === 'shifter' && subfaction.subfaction_id === 'bone_gnawer' && (
+                      <p className="text-sm text-green-400 mb-2">Fundamental: Poison Immunity</p>
+                    )}
                     {subfaction.restrictions && (
                       <p className="text-sm text-yellow-400 mb-2">{subfaction.restrictions}</p>
                     )}
@@ -5284,7 +5489,6 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                                 <p className="text-sm">{tree.level1_powers}</p>
                               </div>
                             )}
-                            
                             {tree.level2_powers && (
                               <div className="mt-2">
                                 <p className="text-sm text-gray-400 mb-1">Level 2:</p>
@@ -6151,6 +6355,27 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                 </div>
               )}
               
+              {isFallenFera2026(newCharacter) && (
+                <div className={`${themeClasses.card} p-5 mt-5`}>
+                  <h4 className="text-xl font-bold mb-2">Original Fera Tribe</h4>
+                  <p className="text-gray-400 mb-3">Choose the tribe you belonged to before falling to the Wyrm.</p>
+                  <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-2">
+                    {FALLEN_FERA_2026.originalTribes.map(tribeId => {
+                      const isSelected = newCharacter.fallenFeraOriginalTribe === tribeId;
+                      const fallenName = FALLEN_FERA_2026.fallenNames[tribeId];
+                      return (
+                        <button key={tribeId} type="button" onClick={() => setNewCharacter({ ...newCharacter, fallenFeraOriginalTribe: tribeId })}
+                          className={`p-3 rounded-lg border-2 transition-all text-left ${isSelected ? 'border-green-500 bg-green-500 bg-opacity-20' : 'border-gray-600 hover:border-green-400'}`}>
+                          <div className="flex items-center justify-between"><h5 className="font-bold capitalize">{tribeId.replace(/_/g, ' ')}</h5>{isSelected && <span className="text-green-300">✓</span>}</div>
+                          {fallenName && <p className="text-xs text-red-400 mt-1">Fallen name: {fallenName}</p>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-sm text-gray-400 mt-3">The original tribe retains its lore and gift access; Fallen Fera gain the additional Fallen Fera lore and Wyrm gift.</p>
+                </div>
+              )}
+
               {/* Fallen Fera Mandatory Derangement & Wyrm Gift Selection */}
               {newCharacter.faction === 'shifter' && newCharacter.subfaction === 'fallen_fera' && (
                 <div className="space-y-6 mt-5">
@@ -6549,14 +6774,15 @@ Generated by Shadow Accord Character Builder v${currentVersion}
               )}
               
               {/* Natus Mandatory Flaw Selection */}
-              {newCharacter.faction === 'shifter' && newCharacter.breed === 'natus' && !factionChangeCreationMode && (
+              {newCharacter.faction === 'shifter' && ['natus', 'bastet_natus'].includes(newCharacter.breed) && !factionChangeCreationMode && (
                 <div className="space-y-6 mt-5">
                   {/* Mandatory Flaw for Natus */}
                   <div className={`${themeClasses.card} p-5`}>
                     <h4 className="text-xl font-bold mb-2 text-red-400">⚠️ Mandatory Flaw Selection</h4>
                     <p className="text-gray-400 mb-3">
-                      As a Natus, you must select one flaw that represents the physical and mental toll of your supernatural nature. 
-                      This is a mandatory character limitation.
+                      {isBastet2026(newCharacter)
+                        ? 'Natus Bastet must select one flaw.'
+                        : 'As a Natus, you must select one flaw that represents the physical and mental toll of your supernatural nature. This is a mandatory character limitation.'}
                     </p>
                     
                     <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -6686,11 +6912,11 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                       )}
                     </div>
                     
-                    <div className="mt-3 p-3 bg-red-600 bg-opacity-20 rounded-lg border border-red-500">
+                    {!isBastet2026(newCharacter) && <div className="mt-3 p-3 bg-red-600 bg-opacity-20 rounded-lg border border-red-500">
                       <p className="text-sm text-red-300">
                         🧬 <strong>Supernatural Toll:</strong> Natus characters bear the physical and mental burden of their unnatural existence. This flaw represents the price of your supernatural nature.
                       </p>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               )}
@@ -7947,7 +8173,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                                 ? 'border-green-500 bg-green-500 bg-opacity-20'
                                 : 'border-gray-600 hover:border-gray-400'
                             }`}
-                            disabled={tribe.restrictions && tribe.restrictions.includes('Lupus only')} // Disable Red Talons for kinfolk
+                            disabled={tribe.subfaction_id === 'red_talon'}
                           >
                             <h5 className="font-bold text-lg capitalize mb-2">{tribe.subfaction_name}</h5>
                             {tribe.restrictions && (
@@ -8017,10 +8243,13 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                 <div className={`${themeClasses.card} p-5 mt-5`}>
                   <h4 className="text-xl font-bold mb-2">Select Breed</h4>
                   <p className="text-gray-400 mb-2">Choose your character's breed - their born form.</p>
+                  {newCharacter.breed && !isBreedAvailableForTribe(newCharacter.subfaction, newCharacter.breed) && (
+                    <p className="text-red-400 text-sm mb-2">Choose a breed available to your selected tribe before continuing.</p>
+                  )}
                   
                   <div className="grid md:grid-cols-3 gap-2">
                     {gameData.powerTrees
-                      .filter(tree => ['homid', 'lupus', 'natus'].includes(tree.tree_id))
+                      .filter(tree => (isAnanasi2026(newCharacter) ? ANANASI_2026.breeds : isBastet2026(newCharacter) ? BASTET_2026.breeds : isGrondr2026(newCharacter) ? GRONDR_2026.breeds : isGurahl2026(newCharacter) ? GURAHL_2026.breeds : isRatkin2026(newCharacter) ? RATKIN_2026.breeds : isCorax2026(newCharacter) ? CORAX_2026.breeds : ['homid', 'lupus', 'natus']).includes(tree.tree_id))
                       .map(tree => {
                         const isSelected = newCharacter.breed === tree.tree_id;
                         const isAvailable = isBreedAvailableForTribe(newCharacter.subfaction, tree.tree_id);
@@ -8052,12 +8281,15 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                               )}
                             </div>
                             
-                            {tree.level1_powers && (
-                              <div className="mt-2">
-                                <p className="text-sm text-gray-400 mb-1">Level 1:</p>
-                                <p className="text-sm">{tree.level1_powers}</p>
-                              </div>
-                            )}
+                            {[1, 2, 3].map(level => {
+                              const powers = tree[`level${level}_powers`];
+                              return powers ? (
+                                <div key={level} className="mt-2">
+                                  <p className="text-sm text-gray-400 mb-1">Level {level}:</p>
+                                  <p className="text-sm">{powers.replace(/\|/g, ', ')}</p>
+                                </div>
+                              ) : null;
+                            })}
                             
                             {!isAvailable && (
                               <p className="text-sm text-red-400 mt-2">Not available for this tribe</p>
@@ -8070,14 +8302,14 @@ Generated by Shadow Accord Character Builder v${currentVersion}
               )}
 
               {/* Shifter Auspice Selection */}
-              {newCharacter.faction === 'shifter' && newCharacter.subfaction && (
+              {newCharacter.faction === 'shifter' && newCharacter.subfaction && !isGrondr2026(newCharacter) && !(isRatkin2026(newCharacter) && !['1', '2', '3', '4'].includes(String(newCharacter.rank))) && (
                 <div className={`${themeClasses.card} p-5 mt-5`}>
-                  <h4 className="text-xl font-bold mb-2">Select Auspice</h4>
-                  <p className="text-gray-400 mb-2">Choose your character's auspice - their role and moon phase.</p>
+                  <h4 className="text-xl font-bold mb-2">{isAnanasi2026(newCharacter) ? 'Select Ananasi Faction' : isBastet2026(newCharacter) ? 'Select Pryio' : 'Select Auspice'}</h4>
+                  {!isAnanasi2026(newCharacter) && !isBastet2026(newCharacter) && <p className="text-gray-400 mb-2">Choose your character's auspice - their role and moon phase.</p>}
                   
                   <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-2">
                     {gameData.powerTrees
-                      .filter(tree => ['ragabash', 'theurge', 'philodox', 'galliard', 'ahroun'].includes(tree.tree_id))
+                      .filter(tree => (isAnanasi2026(newCharacter) ? ANANASI_2026.roles : isBastet2026(newCharacter) ? BASTET_2026.roles : isGurahl2026(newCharacter) ? GURAHL_2026.auspices : isRatkin2026(newCharacter) ? RATKIN_2026.aspects : isCorax2026(newCharacter) ? CORAX_2026.solarPhases : ['ragabash', 'theurge', 'philodox', 'galliard', 'ahroun']).includes(tree.tree_id))
                       .map(tree => {
                         const isSelected = newCharacter.auspice === tree.tree_id;
                         
@@ -8103,16 +8335,228 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                               )}
                             </div>
                             
-                            {tree.level1_powers && (
-                              <div className="mt-2">
-                                <p className="text-sm text-gray-400 mb-1">Level 1:</p>
-                                <p className="text-sm">{tree.level1_powers}</p>
-                              </div>
+                            {[1, 2, 3].map(level => {
+                              const powers = tree[`level${level}_powers`];
+                              return powers ? (
+                                <div key={level} className="mt-2">
+                                  <p className="text-sm text-gray-400 mb-1">Level {level}:</p>
+                                  <p className="text-sm">{powers.replace(/\|/g, ', ')}</p>
+                                </div>
+                              ) : null;
+                            })}
+                            {isBastet2026(newCharacter) && BASTET_2026.roleFundamentals[tree.tree_id] && (
+                              <p className="text-sm text-green-400 mt-2">Fundamentals: {BASTET_2026.roleFundamentals[tree.tree_id].join(', ')}</p>
                             )}
                           </button>
                         );
                       })}
                   </div>
+                </div>
+              )}
+
+              {isRatkin2026(newCharacter) && ['1', '2', '3', '4'].includes(String(newCharacter.rank)) && (
+                <div className={`${themeClasses.card} p-5 mt-5`}>
+                  <h4 className="text-xl font-bold mb-2">Children of Rat</h4>
+                  <p className="text-gray-400 mb-3">The tribe gift is innate for Rakka and higher ranks. Pups receive only their breed gift.</p>
+                  {[gameData.powerTrees.find(tree => tree.tree_id === 'children_of_rat')].filter(Boolean).map(tree => (
+                    <div key={tree.tree_id} className="p-4 rounded-lg border-2 border-green-500 bg-green-500 bg-opacity-20">
+                      {[1, 2, 3].map(level => {
+                        const powers = tree[`level${level}_powers`];
+                        return powers ? (
+                          <div key={level} className="mt-2">
+                            <p className="text-sm text-gray-400 mb-1">Level {level}:</p>
+                            <p className="text-sm">{powers.replace(/\|/g, ', ')}</p>
+                          </div>
+                        ) : null;
+                      })}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {isRatkin2026(newCharacter) && (
+                <div className={`${themeClasses.card} p-5 mt-5`}>
+                  <h4 className="text-xl font-bold mb-2 text-red-400">Mandatory Derangement</h4>
+                  <p className="text-gray-400 mb-3">All Ratkin must select one derangement.</p>
+                  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {['Amnesia', 'Aphasia', 'Melancholia', 'Delusional', 'Masochism', 'Megalomania', 'Multiple Personality Disorder', 'Obsessive Compulsion', 'Paranoia', 'Regression', 'Schizophrenia', 'Synesthesia'].map(derangement => {
+                      const isSelected = newCharacter.selfNerfs?.some(nerf => nerf.name === `Deranged - ${derangement}` && nerf.source === 'ratkin');
+                      return (
+                        <button
+                          key={derangement}
+                          type="button"
+                          onClick={() => {
+                            const filtered = (newCharacter.selfNerfs || []).filter(nerf => nerf.source !== 'ratkin');
+                            setNewCharacter({
+                              ...newCharacter,
+                              selfNerfs: isSelected ? filtered : [...filtered, { id: Date.now(), name: `Deranged - ${derangement}`, description: `Character has the Deranged flaw, specifically manifesting as ${derangement}.`, type: 'derangement', category: 'Deranged', source: 'ratkin' }]
+                            });
+                          }}
+                          className={`p-3 rounded-lg border-2 transition-all text-left ${isSelected ? 'border-red-500 bg-red-500 bg-opacity-20' : 'border-gray-600 hover:border-red-400'}`}
+                        >
+                          <div className="flex items-center justify-between"><h5 className="font-bold">{derangement}</h5>{isSelected && <span className="text-red-300">✓</span>}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {isCorax2026(newCharacter) && (
+                <div className={`${themeClasses.card} p-5 mt-5`}>
+                  <h4 className="text-xl font-bold mb-2">Select Archetype</h4>
+                  <p className="text-gray-400 mb-3">Corax archetypes replace tribes and are their innate gift tree.</p>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    {Object.entries(CORAX_2026.archetypes).map(([archetypeId, archetype]) => {
+                      const tree = gameData.powerTrees.find(powerTree => powerTree.tree_id === archetype.tree);
+                      if (!tree) return null;
+                      const isSelected = newCharacter.coraxArchetype === archetypeId;
+                      return (
+                        <button key={archetypeId} type="button" onClick={() => setNewCharacter(updateCoraxInnateTrees({ ...newCharacter, coraxArchetype: archetypeId }))}
+                          className={`p-4 rounded-lg border-2 transition-all text-left ${isSelected ? 'border-green-500 bg-green-500 bg-opacity-20' : 'border-gray-600 hover:border-green-400'}`}>
+                          <div className="flex items-center justify-between mb-2"><h5 className="font-bold text-lg">{archetype.name}</h5>{isSelected && <span className="text-green-300">✓</span>}</div>
+                          {[1, 2, 3].map(level => {
+                            const powers = tree[`level${level}_powers`];
+                            return powers ? <div key={level} className="mt-2"><p className="text-sm text-gray-400 mb-1">Level {level}:</p><p className="text-sm">{powers.replace(/\|/g, ', ')}</p></div> : null;
+                          })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {isGurahl2026(newCharacter) && (
+                <div className={`${themeClasses.card} p-5 mt-5`}>
+                  <h4 className="text-xl font-bold mb-2">Select Tribe</h4>
+                  <p className="text-gray-400 mb-3">Choose the Gurahl tribe whose gift is innate.</p>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    {Object.entries(GURAHL_2026.tribes).map(([tribeId, tribe]) => {
+                      const tree = gameData.powerTrees.find(powerTree => powerTree.tree_id === tribe.tree);
+                      if (!tree) return null;
+                      const isSelected = newCharacter.gurahlTribe === tribeId;
+                      return (
+                        <button
+                          key={tribeId}
+                          type="button"
+                          onClick={() => setNewCharacter(updateGurahlInnateTrees({ ...newCharacter, gurahlTribe: tribeId }))}
+                          className={`p-4 rounded-lg border-2 transition-all text-left ${isSelected ? 'border-green-500 bg-green-500 bg-opacity-20' : 'border-gray-600 hover:border-green-400'}`}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <h5 className="font-bold text-lg">{tribe.name}</h5>
+                            {isSelected && <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center"><span className="text-white text-sm">✓</span></div>}
+                          </div>
+                          {[1, 2, 3].map(level => {
+                            const powers = tree[`level${level}_powers`];
+                            return powers ? (
+                              <div key={level} className="mt-2">
+                                <p className="text-sm text-gray-400 mb-1">Level {level}:</p>
+                                <p className="text-sm">{powers.replace(/\|/g, ', ')}</p>
+                              </div>
+                            ) : null;
+                          })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {isAnanasi2026(newCharacter) && (
+                <div className={`${themeClasses.card} p-5 mt-5`}>
+                  <label htmlFor="ananasi-aspect" className="block text-xl font-bold mb-2">Select Aspect</label>
+                  <select id="ananasi-aspect" value={newCharacter.ananasiAspect || ''}
+                    onChange={event => setNewCharacter(updateAnanasiInnateTrees({ ...newCharacter, ananasiAspect: event.target.value }))}
+                    className="bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white">
+                    <option value="">Select aspect</option>
+                    {ANANASI_2026.aspects.map(id => <option key={id} value={id}>{gameData.powerTrees.find(tree => tree.tree_id === id)?.tree_name}</option>)}
+                  </select>
+                  {ANANASI_2026.purposes[newCharacter.ananasiAspect]?.[newCharacter.auspice] && (
+                    <p className="text-sm mt-2">Purpose: {ANANASI_2026.purposes[newCharacter.ananasiAspect][newCharacter.auspice]}</p>
+                  )}
+                  <label htmlFor="ananasi-patron" className="block text-sm font-medium mt-3 mb-1">Patron</label>
+                  <input id="ananasi-patron" value={newCharacter.patron || ''} onChange={event => setNewCharacter({ ...newCharacter, patron: event.target.value })}
+                    className="bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white" />
+                </div>
+              )}
+
+              {isGrondr2026(newCharacter) && (
+                <div className={`${themeClasses.card} p-5 mt-5`}>
+                  <h4 className="text-xl font-bold mb-2">Select Innate Bane Charm</h4>
+                  <p className="text-gray-400 mb-3">Choose one Bane Charm as your innate Wyrm gift.</p>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    {GRONDR_2026.baneTrees.map(treeId => {
+                      const tree = gameData.powerTrees.find(powerTree => powerTree.tree_id === treeId);
+                      if (!tree) return null;
+                      const isSelected = newCharacter.grondrBaneTree === treeId;
+                      return (
+                        <button
+                          key={treeId}
+                          type="button"
+                          onClick={() => {
+                            if (isSelected) return;
+                            const previousTree = newCharacter.grondrBaneTree;
+                            const previousPowers = newCharacter.powers?.[previousTree];
+                            if (previousTree !== treeId && previousPowers && Object.values(previousPowers).some(Boolean) &&
+                                !window.confirm('Changing the innate Bane charm removes its selected starting gifts. Continue?')) return;
+                            const powers = { ...newCharacter.powers };
+                            if (previousTree && previousTree !== treeId) delete powers[previousTree];
+                            setNewCharacter(updateGrondrInnateTrees({ ...newCharacter, grondrBaneTree: treeId, powers }));
+                          }}
+                          className={`p-4 rounded-lg border-2 transition-all text-left ${
+                            isSelected
+                              ? 'border-green-500 bg-green-500 bg-opacity-20'
+                              : 'border-gray-600 hover:border-green-400 cursor-pointer'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <h5 className="font-bold text-lg capitalize">{tree.tree_name} (Bane Charm)</h5>
+                            {isSelected && (
+                              <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
+                                <span className="text-white text-sm">✓</span>
+                              </div>
+                            )}
+                          </div>
+                          {[1, 2, 3].map(level => {
+                            const powers = tree[`level${level}_powers`];
+                            return powers ? (
+                              <div key={level} className="mt-2">
+                                <p className="text-sm text-gray-400 mb-1">Level {level}:</p>
+                                <p className="text-sm">{powers.replace(/\|/g, ', ')}</p>
+                              </div>
+                            ) : null;
+                          })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-sm text-gray-400 mt-3">The selected Bane Charm is not corrupt and may be used while tainted or untainted. Other Wyrm trees remain corrupt.</p>
+                </div>
+              )}
+
+              {isBastet2026(newCharacter) && (
+                <div className={`${themeClasses.card} p-5 mt-5`}>
+                  <h4 className="text-lg font-bold mb-2">Yava</h4>
+                  {getBastetYava(newCharacter).map((yava, index) => <p key={index} className="text-sm mb-1">{index + 1}. {yava.description}</p>)}
+                  {BASTET_2026.tribes[newCharacter.subfaction]?.advantage && <p className="text-sm mt-2">{BASTET_2026.tribes[newCharacter.subfaction].advantage}</p>}
+                  <fieldset>
+                    <legend className="text-lg font-bold mb-2">Previous Pryio</legend>
+                    {BASTET_2026.roles.filter(id => id !== newCharacter.auspice).map(id => (
+                      <label key={id} className="flex items-center gap-2 mb-2">
+                        <input type="checkbox" checked={(newCharacter.previousBastetPryios || []).includes(id)}
+                          onChange={event => setNewCharacter({ ...newCharacter, previousBastetPryios: event.target.checked
+                            ? [...(newCharacter.previousBastetPryios || []), id]
+                            : (newCharacter.previousBastetPryios || []).filter(previous => previous !== id) })} />
+                        {gameData.powerTrees.find(tree => tree.tree_id === id)?.tree_name}
+                      </label>
+                    ))}
+                  </fieldset>
+                  {newCharacter.subfaction === 'bubasti' && (
+                    <label className="flex items-center gap-2 mt-3">
+                      <input type="checkbox" checked={!!newCharacter.bastetSenateLore} onChange={event => setNewCharacter({ ...newCharacter, bastetSenateLore: event.target.checked })} />
+                      The Senate Lore
+                    </label>
+                  )}
                 </div>
               )}
 
@@ -8123,18 +8567,18 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                   
                   <div className="grid md:grid-cols-3 gap-2">
                     <div className="p-3 bg-gray-700 bg-opacity-50 rounded">
-                      <span className="text-gray-400">Tribe:</span>
+                      <span className="text-gray-400">{isGrondr2026(newCharacter) ? 'Changing Breed:' : 'Tribe:'}</span>
                       <span className="float-right font-medium capitalize">{
-                        formatDisplayText(gameData.subfactions.find(sf => sf.subfaction_id === newCharacter.subfaction)?.subfaction_name) || 'None'
+                        isGrondr2026(newCharacter) ? 'Grondr' : formatDisplayText(gameData.subfactions.find(sf => sf.subfaction_id === newCharacter.subfaction)?.subfaction_name) || 'None'
                       }</span>
                     </div>
                     <div className="p-3 bg-gray-700 bg-opacity-50 rounded">
                       <span className="text-gray-400">Breed:</span>
-                      <span className="float-right font-medium capitalize">{formatDisplayText(newCharacter.breed) || 'None'}</span>
+                      <span className="float-right font-medium capitalize">{gameData.powerTrees.find(tree => tree.tree_id === newCharacter.breed)?.tree_name || formatDisplayText(newCharacter.breed) || 'None'}</span>
                     </div>
                     <div className="p-3 bg-gray-700 bg-opacity-50 rounded">
-                      <span className="text-gray-400">Auspice:</span>
-                      <span className="float-right font-medium capitalize">{formatDisplayText(newCharacter.auspice) || 'None'}</span>
+                      <span className="text-gray-400">{isAnanasi2026(newCharacter) ? 'Faction:' : isBastet2026(newCharacter) ? 'Pryio:' : isGrondr2026(newCharacter) ? 'Bane:' : 'Auspice:'}</span>
+                      <span className="float-right font-medium capitalize">{gameData.powerTrees.find(tree => tree.tree_id === (isGrondr2026(newCharacter) ? newCharacter.grondrBaneTree : newCharacter.auspice))?.tree_name || 'None'}</span>
                     </div>
                   </div>
                   
@@ -8157,10 +8601,10 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                     </div>
                   )}
                   
-                  {(!newCharacter.breed || !newCharacter.auspice) && (
+                  {(!newCharacter.breed || (!isRatkin2026(newCharacter) && (isGrondr2026(newCharacter) ? !newCharacter.grondrBaneTree : !newCharacter.auspice)) || (isRatkin2026(newCharacter) && ['1', '2', '3', '4'].includes(String(newCharacter.rank)) && !newCharacter.auspice) || (isAnanasi2026(newCharacter) && !newCharacter.ananasiAspect)) && (
                     <div className="mt-3 p-3 bg-yellow-600 bg-opacity-20 rounded-lg">
                       <p className="text-yellow-400 text-sm">
-                        Please select both breed and auspice to complete your shifter character.
+                        {isAnanasi2026(newCharacter) ? 'Select a breed, faction, and aspect.' : isBastet2026(newCharacter) ? 'Select a breed and Pryio.' : isGrondr2026(newCharacter) ? 'Select a breed and innate Bane tree.' : isCorax2026(newCharacter) ? 'Select a breed, Solar Phase, archetype, and rank to complete your Corax.' : isRatkin2026(newCharacter) ? (String(newCharacter.rank) === '0' ? 'Select a breed and derangement to complete your Ratkin Pup.' : 'Select a breed, Aspect, and derangement to complete your Ratkin.') : 'Please select both breed and auspice to complete your shifter character.'}
                       </p>
                     </div>
                   )}
@@ -8404,11 +8848,14 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                   <h3 className="text-2xl font-bold mb-2">Choose Rank</h3>
                   <p className="text-gray-400 mb-3">Select your character's rank in shifter society.</p>
                   <div className="grid md:grid-cols-3 gap-3">
-                    {['cub', 'cliath', 'fostern', 'adren', 'athro', 'elder'].map(rank => (
+                    {(isAnanasi2026(newCharacter) ? ANANASI_STARTING_RANKS : isBastet2026(newCharacter) ? BASTET_STARTING_RANKS : isGrondr2026(newCharacter) ? GRONDR_STARTING_RANKS : isGurahl2026(newCharacter) ? GURAHL_STARTING_RANKS : isRatkin2026(newCharacter) ? RATKIN_STARTING_RANKS : isCorax2026(newCharacter) ? CORAX_STARTING_RANKS : !factionChangeCreationMode && GAROU_TRIBES.has(newCharacter.subfaction)
+                      ? GAROU_STARTING_RANKS
+                      : [...GAROU_STARTING_RANKS, 'elder']).map(rank => (
                       <button
                         key={rank}
                         onClick={() => {
-                          setNewCharacter({...newCharacter, rank});
+                          const updated = { ...newCharacter, rank };
+                          setNewCharacter(isRatkin2026(updated) ? updateRatkinInnateTrees(updated) : isCorax2026(updated) ? updateCoraxInnateTrees(updated) : updated);
                         }}
                         className={`p-3 rounded-lg border-2 transition-all text-center capitalize ${
                           newCharacter.rank === rank
@@ -8416,7 +8863,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                             : 'border-gray-600 hover:border-gray-400 text-gray-300'
                         }`}
                       >
-                        <div className="font-semibold">{rank}</div>
+                        <div className="font-semibold">{isAnanasi2026(newCharacter) || isGrondr2026(newCharacter) ? `Rank ${rank}` : isGurahl2026(newCharacter) ? `${GURAHL_2026.ranks[rank]} (Rank ${rank})` : isRatkin2026(newCharacter) ? `${RATKIN_2026.ranks[rank]} (Rank ${rank})` : isCorax2026(newCharacter) ? `${CORAX_2026.ranks[rank]} (Rank ${rank})` : rank}</div>
                         <div className="text-xs text-gray-400 mt-1">
                           {rank === 'cub' && 'Novice'}
                           {rank === 'cliath' && 'Young Adult'}
@@ -8432,6 +8879,14 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                     <p className="text-sm text-red-400 mt-2">
                       ⚠️ You must select a rank to continue.
                     </p>
+                  )}
+                  {isGrondr2026(newCharacter) && (
+                    <div className="mt-3">
+                      <label htmlFor="grondr-rank-name" className="block text-sm font-medium mb-1">Rank name (optional)</label>
+                      <input id="grondr-rank-name" value={newCharacter.grondrRankName || ''} maxLength={50}
+                        onChange={event => setNewCharacter({ ...newCharacter, grondrRankName: event.target.value })}
+                        className={themeClasses.input} />
+                    </div>
                   )}
                 </div>
               )}
@@ -8904,7 +9359,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
               // Progressive merit total using closed-form sum
               // Human:     0 + 3 + 6 + ... + 3*(N-1) = 3 * N*(N-1)/2
               // Non-human: 3 + 6 + 9 + ... + 3*N     = 3 * N*(N+1)/2
-              const N = progressiveCount;
+              const N = Math.max(0, progressiveCount - (newCharacter.kinfolkGrantedAfterFreeMerit ? 1 : 0));
               const progressiveTotal = isHuman
                 ? 3 * N * (N - 1) / 2
                 : 3 * N * (N + 1) / 2;
@@ -8932,6 +9387,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                   <div className="space-y-2 max-h-80 overflow-y-auto">
                     {getAvailableMerits(newCharacter).map(merit => {
                       const hasMerit = (newCharacter.merits || {})[merit.merit_id];
+                      const isRequiredMerit = merit.merit_id === 'kinfolk' && newCharacter.subfaction === 'kinfolk';
                       const cost = calculateXPCost(newCharacter, 'merit', merit.merit_id);
                       const canAfford = freebieRemaining >= cost;
                       const prereq = getMeritPrereqStatus(newCharacter, merit.merit_id);
@@ -9053,9 +9509,9 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                                         ? 'bg-blue-600 hover:bg-blue-700'
                                         : 'bg-gray-700 cursor-not-allowed'
                                     }`}
-                                    disabled={!hasMerit && (!(canAfford || showFreeMeritUI) || isDisabledByFreeMerit)}
+                                    disabled={isRequiredMerit || (!hasMerit && (!(canAfford || showFreeMeritUI) || isDisabledByFreeMerit))}
                                   >
-                                    {hasMerit ? 'Remove' : 'Add'}
+                                    {isRequiredMerit ? 'Required' : hasMerit ? 'Remove' : 'Add'}
                                   </button>
                                 )}
                               </div>
@@ -9206,7 +9662,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-400">Faction:</span>
-                      <span className="capitalize">{formatDisplayText(newCharacter.faction)}</span>
+                      <span className="capitalize">{isAnanasi2026(newCharacter) ? 'Ananasi [Shifter]' : isBastet2026(newCharacter) ? 'Bastet [Shifter]' : isGrondr2026(newCharacter) ? 'Grondr [Shifter]' : isGurahl2026(newCharacter) ? 'Gurahl [Shifter]' : isRatkin2026(newCharacter) ? 'Ratkin [Shifter]' : isCorax2026(newCharacter) ? 'Corax [Shifter]' : isFallenFera2026(newCharacter) ? 'Fallen Fera [Shifter]' : formatDisplayText(newCharacter.faction)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-400">Subfaction:</span>
@@ -9284,10 +9740,10 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                       <span className="text-gray-400">{newCharacter.stats.energyType}:</span>
                       <span>{newCharacter.stats.energy}</span>
                     </div>
-                    <div className="flex justify-between">
+                    {!isAnanasi2026(newCharacter) && <div className="flex justify-between">
                       <span className="text-gray-400">{newCharacter.stats.virtueType}:</span>
                       <span>{newCharacter.stats.virtue}</span>
-                    </div>
+                    </div>}
                   </div>
                 </div>
 
@@ -9568,6 +10024,29 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                                new Date().toISOString(),
                       lastModified: new Date().toISOString()
                     };
+                    delete finalCharacter.kinfolkGrantedDuringCreation;
+                    delete finalCharacter.kinfolkGrantedAfterFreeMerit;
+                    delete finalCharacter.boneGnawerFundamentalGranted;
+                    delete finalCharacter.ananasiPreviousPatron;
+                    delete finalCharacter.selectedChangingBreed;
+                    if (!factionChangeCreationMode && isAnanasi2026(finalCharacter)) {
+                      finalCharacter.ananasiStartingRankPending = true;
+                    }
+                    if (!factionChangeCreationMode && isBastet2026(finalCharacter)) {
+                      finalCharacter.bastetStartingRankPending = true;
+                    }
+                    if (!factionChangeCreationMode && isGrondr2026(finalCharacter)) {
+                      finalCharacter.grondrStartingRankPending = true;
+                    }
+                    if (!factionChangeCreationMode && finalCharacter.faction === 'shifter' && GAROU_TRIBES.has(finalCharacter.subfaction)) {
+                      finalCharacter.garouStartingRankPending = true;
+                    }
+                    if (!factionChangeCreationMode && finalCharacter.merits?.kinfolk) {
+                      finalCharacter.advancementHistory = [
+                        ...(finalCharacter.advancementHistory || []),
+                        { type: 'merit', itemId: 'kinfolk', cost: 0, kinfolkPurchase: true, checkIn: 0, timestamp: finalCharacter.lastModified }
+                      ];
+                    }
                     
                     // Handle energy preservation for faction changes
                     if (factionChangeCreationMode && newCharacter.preservedEnergy !== undefined) {
@@ -9672,7 +10151,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                     }
                     
                     // Handle Natus flaw requirement at character creation
-                    if (finalCharacter.faction === 'shifter' && finalCharacter.breed === 'natus' && !factionChangeCreationMode) {
+                    if (finalCharacter.faction === 'shifter' && ['natus', 'bastet_natus'].includes(finalCharacter.breed) && !factionChangeCreationMode) {
                       const hasNatusFlaw = finalCharacter.selfNerfs?.some(nerf => nerf.source === 'natus') || false;
                       if (!hasNatusFlaw) {
                         alert('Natus characters must have a mandatory flaw at character creation. Please select a flaw from the Mandatory Flaw Selection section before completing character creation.');
@@ -9702,6 +10181,7 @@ Generated by Shadow Accord Character Builder v${currentVersion}
                     if (!factionChangeCreationMode) {
                       finalCharacter = assignFreeLore(finalCharacter);
                     }
+                    delete finalCharacter.bastetSenateLore;
                     
                     // Handle faction change completion - adjust remaining free powers BEFORE saving
                     if (factionChangeCreationMode) {
@@ -9881,7 +10361,7 @@ Your character is ready to play!`;
                     index <= creationStep ? 'text-blue-400' : 'text-gray-500'
                   }`}
                 >
-                  {step}
+                  {index === 1 && newCharacter.faction === 'shifter' && !factionChangeCreationMode && !newCharacter.selectedChangingBreed ? 'Changing Breed' : step}
                 </div>
               ))}
             </div>
@@ -9902,7 +10382,9 @@ Your character is ready to play!`;
           <div className="flex justify-between mt-5">
             <button
               onClick={() => {
-                if (creationStep === 0) {
+                if (creationStep === 1 && newCharacter.faction === 'shifter' && !factionChangeCreationMode && newCharacter.selectedChangingBreed) {
+                  setNewCharacter({ ...newCharacter, selectedChangingBreed: '' });
+                } else if (creationStep === 0) {
                   // Go back to main menu from first page
                   setCurrentMode('menu');
                   setNewCharacter(null);
@@ -9928,6 +10410,7 @@ Your character is ready to play!`;
                 className={themeClasses.button}
                 disabled={
                   (creationStep === 0 && !newCharacter.faction) ||
+                  (creationStep === 1 && newCharacter.faction === 'shifter' && !factionChangeCreationMode && !newCharacter.selectedChangingBreed) ||
                   (creationStep === 1 && newCharacter.faction !== 'wraith' && newCharacter.faction !== 'human' && !newCharacter.subfaction) ||
                   (creationStep === 1 && newCharacter.faction === 'human' && newCharacter.subfaction !== 'sorcerer' && newCharacter.subfaction !== 'faithful' && newCharacter.subfaction !== 'claimed_drone' && newCharacter.subfaction !== 'claimed_fomori' && newCharacter.subfaction !== 'claimed_gorgon' && newCharacter.subfaction !== 'commoner' && newCharacter.subfaction !== 'ghoul' && newCharacter.subfaction !== 'kinfolk' && !newCharacter.subfaction) ||
                   (creationStep === 1 && newCharacter.faction === 'wraith' && (newCharacter.innateTreeIds.length !== 3 || !newCharacter.shadowArchetype || !newCharacter.selectedThorn || !newCharacter.legion || newCharacter.selectedPassions.length !== 2)) ||
@@ -9949,8 +10432,17 @@ Your character is ready to play!`;
                   (creationStep === 1 && (newCharacter.subfaction?.includes('claimed') || newCharacter.claimedStatus) && !newCharacter.selfNerfs.some(nerf => nerf.type === 'derangement')) ||
                   (creationStep === 1 && newCharacter.faction === 'shifter' && newCharacter.subfaction === 'black_spiral_dancer' && !newCharacter.selfNerfs.some(nerf => nerf.type === 'derangement' && nerf.source === 'black_spiral_dancer')) ||
                   (creationStep === 1 && newCharacter.faction === 'shifter' && newCharacter.subfaction === 'fallen_fera' && !newCharacter.selfNerfs.some(nerf => nerf.type === 'derangement' && nerf.source === 'fallen_fera')) ||
-                  (creationStep === 1 && newCharacter.faction === 'shifter' && newCharacter.breed === 'natus' && !newCharacter.selfNerfs.some(nerf => nerf.source === 'natus')) ||
+                  (creationStep === 1 && isFallenFera2026(newCharacter) && (!FALLEN_FERA_2026.originalTribes.includes(newCharacter.fallenFeraOriginalTribe) || newCharacter.innateTreeIds.filter(id => ['corruption', 'cunning', 'defiling', 'fear', 'madness_wyrm', 'strength'].includes(id)).length !== 1)) ||
+                  (creationStep === 1 && newCharacter.faction === 'shifter' && (!newCharacter.breed || !isBreedAvailableForTribe(newCharacter.subfaction, newCharacter.breed))) ||
+                  (creationStep === 1 && isAnanasi2026(newCharacter) && (!ANANASI_2026.breeds.includes(newCharacter.breed) || !ANANASI_2026.roles.includes(newCharacter.auspice) || !ANANASI_2026.aspects.includes(newCharacter.ananasiAspect) || !ANANASI_STARTING_RANKS.includes(newCharacter.rank))) ||
+                  (creationStep === 1 && isBastet2026(newCharacter) && (!BASTET_2026.breeds.includes(newCharacter.breed) || !BASTET_2026.roles.includes(newCharacter.auspice) || !BASTET_STARTING_RANKS.includes(newCharacter.rank))) ||
+                  (creationStep === 1 && isGrondr2026(newCharacter) && (!GRONDR_2026.breeds.includes(newCharacter.breed) || !GRONDR_2026.baneTrees.includes(newCharacter.grondrBaneTree) || !GRONDR_STARTING_RANKS.includes(newCharacter.rank))) ||
+                  (creationStep === 1 && isGurahl2026(newCharacter) && (!GURAHL_2026.breeds.includes(newCharacter.breed) || !GURAHL_2026.auspices.includes(newCharacter.auspice) || !GURAHL_2026.tribes[newCharacter.gurahlTribe] || !GURAHL_STARTING_RANKS.includes(newCharacter.rank) || !getGurahlAuspiceStatus(newCharacter).valid)) ||
+                  (creationStep === 1 && isCorax2026(newCharacter) && (!CORAX_2026.breeds.includes(newCharacter.breed) || !CORAX_2026.solarPhases.includes(newCharacter.auspice) || !CORAX_2026.archetypes[newCharacter.coraxArchetype] || !CORAX_STARTING_RANKS.includes(newCharacter.rank))) ||
+                  (creationStep === 1 && isRatkin2026(newCharacter) && (!RATKIN_2026.breeds.includes(newCharacter.breed) || !RATKIN_STARTING_RANKS.includes(newCharacter.rank) || (String(newCharacter.rank) !== '0' && (!RATKIN_2026.aspects.includes(newCharacter.auspice) || !newCharacter.selfNerfs?.some(nerf => nerf.source === 'ratkin'))) || (String(newCharacter.rank) === '0' && !newCharacter.selfNerfs?.some(nerf => nerf.source === 'ratkin')))) ||
+                  (creationStep === 1 && newCharacter.faction === 'shifter' && ['natus', 'bastet_natus'].includes(newCharacter.breed) && !newCharacter.selfNerfs.some(nerf => nerf.source === 'natus')) ||
                   (creationStep === 1 && newCharacter.faction === 'shifter' && !newCharacter.rank) ||
+                  (creationStep === 1 && !factionChangeCreationMode && newCharacter.faction === 'shifter' && GAROU_TRIBES.has(newCharacter.subfaction) && !GAROU_STARTING_RANKS.includes(newCharacter.rank)) ||
                   (creationStep === 1 && newCharacter.faction === 'vampire' && newCharacter.subfaction === 'malkavian' && !newCharacter.selfNerfs.some(nerf => nerf.type === 'derangement' && nerf.source === 'malkavian')) ||
                   (creationStep === 1 && newCharacter.faction === 'human' && newCharacter.subfaction === 'sorcerer' && (newCharacter.innateTreeIds.includes('madness') || newCharacter.innateTreeIds.includes('ruin')) && !newCharacter.selfNerfs.some(nerf => nerf.type === 'derangement' && (nerf.source === 'madness_tree' || nerf.source === 'ruin_tree')))
                 }
@@ -10085,7 +10577,7 @@ Your character is ready to play!`;
               <div className="space-y-2">
                 <div className="flex justify-between">
                   <span>Faction:</span>
-                  <span className="capitalize">{formatDisplayText(character.faction || '')}</span>
+                  <span className="capitalize">{isAnanasi2026(character) ? 'Ananasi [Shifter]' : isBastet2026(character) ? 'Bastet [Shifter]' : isGrondr2026(character) ? 'Grondr [Shifter]' : isGurahl2026(character) ? 'Gurahl [Shifter]' : isRatkin2026(character) ? 'Ratkin [Shifter]' : isCorax2026(character) ? 'Corax [Shifter]' : formatDisplayText(character.faction || '')}</span>
                 </div>
                 {character.faction === 'wraith' ? (
                   <>
@@ -10356,7 +10848,7 @@ Your character is ready to play!`;
           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-4 sm:mb-5 space-y-3 sm:space-y-0">
             <div>
               <h2 className="text-xl sm:text-2xl lg:text-3xl font-bold">{character.name}</h2>
-              <p className={themeClasses.text}>{character.player} • {character.faction}{
+              <p className={themeClasses.text}>{character.player} • {isAnanasi2026(character) ? 'Ananasi [Shifter]' : isBastet2026(character) ? 'Bastet [Shifter]' : isGrondr2026(character) ? 'Grondr [Shifter]' : isGurahl2026(character) ? 'Gurahl [Shifter]' : isRatkin2026(character) ? 'Ratkin [Shifter]' : isCorax2026(character) ? 'Corax [Shifter]' : character.faction}{
                 character.faction === 'wraith'
                   ? [
                       character.legion,
@@ -10592,6 +11084,7 @@ Your character is ready to play!`;
 
                 const factionTrees = gameData.powerTrees.filter(tree => {
                   if (ST_ONLY_TREES.has(tree.tree_id)) return false;
+                  if (character.faction === 'shifter') return canShareShifterTree(character, tree);
                   if (character.faction === 'human' && character.subfaction === 'kinfolk') return tree.faction === 'shifter';
                   if (character.faction === 'human' && character.subfaction === 'sorcerer') return tree.group === 'sorcerer' || tree.group === 'fellowship' || tree.group === 'fallen_path';
                   if (character.faction === 'human' && character.subfaction === 'faithful') return innateTreeIds.includes(tree.tree_id);
@@ -10652,9 +11145,9 @@ Your character is ready to play!`;
                   const currentLevels = character.powers[treeId] || {};
                   const allLearned = currentLevels[1] && currentLevels[2] && currentLevels[3];
                   if (allLearned) return null;
-                  const needsLore = !isInnate && LORE_REQUIRED_GROUPS.has(tree.group);
+                  const needsLore = !isInnate && !isAnanasi2026(character) && LORE_REQUIRED_GROUPS.has(tree.group);
                   const loreName = TREE_LORE_NAME[treeId] || `${tree.tree_name} Lore`;
-                  const isCorrupt = CORRUPT_GROUPS.has(tree.group);
+                  const isCorrupt = CORRUPT_GROUPS.has(tree.group) && !isGrondrInnateBane(character, tree.tree_id);
                   const treeWarning = TREE_WARNINGS[treeId];
                   const isRedWarning = treeWarning?.color === 'red';
                   return (
@@ -10664,6 +11157,9 @@ Your character is ready to play!`;
                         : themeClasses.card
                     }`}>
                       <div className={`font-bold mb-1 capitalize ${isCorrupt || isRedWarning ? 'text-red-400' : ''}`}>{tree.tree_name}</div>
+                      {isGrondrInnateBane(character, treeId) && (
+                        <div className="text-xs text-green-400 mb-2">Bane Charm (Innate Bane): not corrupt. May be used tainted or untainted.</div>
+                      )}
                       {isCorrupt && CORRUPT_NOTES[tree.group] && (
                         <div className="text-xs text-red-400 mb-2 font-medium">{CORRUPT_NOTES[tree.group]}</div>
                       )}
@@ -10701,7 +11197,7 @@ Your character is ready to play!`;
                             }`}>
                               <div className="text-xs flex-1">
                                 <span className="font-medium text-gray-300">Lv{level}:</span> {powers.join(', ')}
-                                {!canLearn && <div className="text-yellow-500 mt-0.5">Must learn level {level - 1} first</div>}
+                                {!canLearn && <div className="text-yellow-500 mt-0.5">{tree.faction === 'shifter' && (character.faction === 'shifter' || character.subfaction === 'kinfolk') ? 'Gift levels must follow the pyramid' : `Must learn level ${level - 1} first`}</div>}
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
                                 <span className={`text-xs font-bold ${
@@ -10751,7 +11247,7 @@ Your character is ready to play!`;
                           .map(g => (
                             <div key={g}>
                               <h4 className={`text-sm font-semibold mb-2 ${LORE_REQUIRED_GROUPS.has(g) ? 'text-yellow-400' : 'text-blue-400'}`}>
-                                {GROUP_LABELS[g] || g}
+                                {isAnanasi2026(character) && g === 'tribe_gift' ? 'Aspect Gifts' : isAnanasi2026(character) && g === 'auspice' ? 'Faction Gifts' : isBastet2026(character) && g === 'auspice' ? 'Pryio Gifts' : GROUP_LABELS[g] || g}
                               </h4>
                               <div className="space-y-3">
                                 {groupedFactionTrees[g].map(t => renderTree(t.tree_id, false))}
@@ -10777,6 +11273,7 @@ Your character is ready to play!`;
                   <div className="space-y-2">
                     {merits.map(merit => {
                       const hasMerit = (character.merits || {})[merit.merit_id];
+                      const isRequiredMerit = merit.merit_id === 'kinfolk' && character.subfaction === 'kinfolk';
                       const cost = calculateXPCost(character, 'merit', merit.merit_id);
                       const prereq = getMeritPrereqStatus(character, merit.merit_id);
                       const canAfford = character.totalXP >= cost && prereq.met;
@@ -10794,7 +11291,7 @@ Your character is ready to play!`;
                                 <span className="text-xs text-blue-400">(×{hasMerit})</span>
                               )}
                             </div>
-                            <div className="text-xs text-gray-400 mt-1">{merit.description}</div>
+                            <div className="text-xs text-gray-400 mt-1">{isBastet2026(character) && merit.merit_id === 'umbral_affinity' ? 'Gain Step Sideways and reduce its meditation time to 30 seconds.' : merit.description}</div>
                             {merit.special_notes && (
                               <div className="text-xs text-yellow-400 italic mt-1">{merit.special_notes}</div>
                             )}
@@ -10811,7 +11308,7 @@ Your character is ready to play!`;
                             {hasMerit && merit.can_purchase_multiple !== 'true' ? (
                               <div className="flex items-center gap-2">
                                 <span className="text-green-400 text-xs">✓ Owned</span>
-                                <button
+                                {!isRequiredMerit && <button
                                   onClick={async () => {
                                     const updated = reduceCharacter(character, { type: 'merit', itemId: merit.merit_id });
                                     await updateCurrentCharacter(updated);
@@ -10819,7 +11316,7 @@ Your character is ready to play!`;
                                   className="text-xs text-red-400 hover:text-red-300"
                                 >
                                   Remove
-                                </button>
+                                </button>}
                               </div>
                             ) : (
                               <button
@@ -10983,7 +11480,7 @@ Your character is ready to play!`;
                         await updateCurrentCharacter(updated);
                       }}
                     />
-                    <StatRow
+                    {!isAnanasi2026(character) && <StatRow
                       label={character.stats.virtueType}
                       sublabel={isAngst
                         ? 'Your character\'s inner turmoil and suffering. Lower is better for Wraiths.'
@@ -11002,7 +11499,7 @@ Your character is ready to play!`;
                         const updated = reduceCharacter(character, { type: 'virtue', itemId: 'virtue' });
                         await updateCurrentCharacter(updated);
                       }}
-                    />
+                    />}
                     {isAngst && (
                       <div className="flex gap-2 justify-end">
                         {character.stats.virtue > 0 && (
@@ -11294,10 +11791,47 @@ Your character is ready to play!`;
                 );
               })()}
 
+              {(character.garouStartingRankPending || character.ananasiStartingRankPending || character.bastetStartingRankPending || character.grondrStartingRankPending) && (() => {
+                const isAnanasiRank = character.ananasiStartingRankPending && isAnanasi2026(character);
+                const isBastetRank = character.bastetStartingRankPending && isBastet2026(character);
+                const isGrondrRank = character.grondrStartingRankPending && isGrondr2026(character);
+                const ranks = isAnanasiRank ? ANANASI_STARTING_RANKS : isBastetRank ? BASTET_STARTING_RANKS : isGrondrRank ? GRONDR_STARTING_RANKS : GAROU_STARTING_RANKS;
+                const rankStatus = isAnanasiRank ? getAnanasiStartingRankStatus(character) : isBastetRank ? getBastetStartingRankStatus(character, gameData.powerTrees) : isGrondrRank ? getGrondrStartingRankStatus(character, gameData.powerTrees) : getGarouStartingRankStatus(character, gameData.powerTrees);
+                return (
+                  <div className={`${themeClasses.card} p-3`}>
+                    <label className="block text-sm font-medium mb-2" htmlFor="starting-rank">Starting Rank</label>
+                    <select
+                      id="starting-rank"
+                      value={character.rank || ''}
+                      onChange={async event => {
+                        await updateCurrentCharacter({ ...character, rank: event.target.value });
+                      }}
+                      className="bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white"
+                    >
+                      {!ranks.includes(character.rank) && <option value="">Select rank</option>}
+                      {ranks.map(rank => <option key={rank} value={rank}>{isAnanasiRank || isGrondrRank ? `Rank ${rank}` : formatDisplayText(rank)}</option>)}
+                    </select>
+                    <p className={`text-sm mt-2 ${rankStatus.valid ? 'text-green-400' : 'text-yellow-400'}`}>
+                      {rankStatus.required < 0
+                        ? 'Select an eligible starting rank.'
+                        : `Level 3 gifts: ${rankStatus.levelThreeGifts} / ${rankStatus.required} required`}
+                    </p>
+                  </div>
+                );
+              })()}
+
               {/* Finalize button */}
               <div className="flex justify-end pt-2 border-t border-gray-700">
                 <button
                   onClick={async () => {
+                    if (character.garouStartingRankPending &&
+                        (!gameData.powerTrees.length || !getGarouStartingRankStatus(character, gameData.powerTrees).valid)) return;
+                    if (character.ananasiStartingRankPending &&
+                      (!isAnanasi2026(character) || !getAnanasiStartingRankStatus(character).valid)) return;
+                    if (character.bastetStartingRankPending &&
+                      (!isBastet2026(character) || !getBastetStartingRankStatus(character, gameData.powerTrees).valid)) return;
+                    if (character.grondrStartingRankPending &&
+                      (!isGrondr2026(character) || !getGrondrStartingRankStatus(character, gameData.powerTrees).valid)) return;
                     if (character.totalXP > 0) {
                       const confirmed = window.confirm(
                         `You have ${character.totalXP} XP unspent. This XP will be permanently lost. Continue?`
@@ -11308,11 +11842,19 @@ Your character is ready to play!`;
                     await updateCurrentCharacter({
                       ...character,
                       freebieWizardComplete: true,
+                      garouStartingRankPending: false,
+                      ananasiStartingRankPending: false,
+                      bastetStartingRankPending: false,
+                      grondrStartingRankPending: false,
                       totalXP: 0,
                       lastModified: now,
                     });
                   }}
-                  className="px-6 py-3 bg-green-600 hover:bg-green-700 active:bg-green-800 text-white rounded-lg font-bold text-base shadow"
+                  disabled={(character.garouStartingRankPending && (!gameData.powerTrees.length || !getGarouStartingRankStatus(character, gameData.powerTrees).valid)) ||
+                    (character.ananasiStartingRankPending && (!isAnanasi2026(character) || !getAnanasiStartingRankStatus(character).valid)) ||
+                    (character.bastetStartingRankPending && (!isBastet2026(character) || !getBastetStartingRankStatus(character, gameData.powerTrees).valid)) ||
+                    (character.grondrStartingRankPending && (!isGrondr2026(character) || !getGrondrStartingRankStatus(character, gameData.powerTrees).valid))}
+                  className="px-6 py-3 bg-green-600 hover:bg-green-700 active:bg-green-800 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg font-bold text-base shadow"
                 >
                   {character.totalXP === 0
                     ? '✅ Finalize Character'
@@ -11420,6 +11962,35 @@ Your character is ready to play!`;
                     </div>
                   )}
 
+                  {isAnanasi2026(character) && (
+                    <div className="md:col-span-2 space-y-2">
+                      <div>Breed: {gameData.powerTrees.find(tree => tree.tree_id === character.breed)?.tree_name}</div>
+                      <div>Faction: {gameData.powerTrees.find(tree => tree.tree_id === character.auspice)?.tree_name}</div>
+                      <div>Aspect: {gameData.powerTrees.find(tree => tree.tree_id === character.ananasiAspect)?.tree_name}</div>
+                      <div>Purpose: {ANANASI_2026.purposes[character.ananasiAspect]?.[character.auspice]}</div>
+                      <label className={themeClasses.label} htmlFor="ananasi-character-patron">Patron</label>
+                      <input id="ananasi-character-patron" defaultValue={character.patron || ''} className={themeClasses.input}
+                        onBlur={async event => {
+                          if (event.target.value !== (character.patron || '')) {
+                            await updateCurrentCharacter({ ...character, patron: event.target.value });
+                          }
+                        }} />
+                    </div>
+                  )}
+
+                  {isBastet2026(character) && (
+                    <div className="md:col-span-2">
+                      <div className="mb-2">Breed: {gameData.powerTrees.find(tree => tree.tree_id === character.breed)?.tree_name}</div>
+                      <label className={themeClasses.label} htmlFor="bastet-character-pryio">Pryio</label>
+                      <select id="bastet-character-pryio" value={character.auspice || ''} className={themeClasses.input}
+                        onChange={async event => {
+                          await updateCurrentCharacter(changeBastetPryio(character, event.target.value));
+                        }}>
+                        {BASTET_2026.roles.map(id => <option key={id} value={id}>{gameData.powerTrees.find(tree => tree.tree_id === id)?.tree_name}</option>)}
+                      </select>
+                    </div>
+                  )}
+
                   {character.faction === 'wraith' && character.shadowArchetype && (
                     <div className="md:col-span-2">
                       <label className={themeClasses.label}>Shadow</label>
@@ -11470,6 +12041,19 @@ Your character is ready to play!`;
                     </div>
                   );
                 })()}
+                {isBastet2026(character) && (
+                  <div className="mt-2 text-sm">
+                    {BASTET_2026.tribes[character.subfaction]?.advantage && <p>{BASTET_2026.tribes[character.subfaction].advantage}</p>}
+                    {getBastetYava(character).map((yava, index) => (
+                      <p key={index}>Yava {index + 1}: {yava.active ? yava.description : 'Averted'}</p>
+                    ))}
+                  </div>
+                )}
+                {isGrondr2026(character) && (
+                  <p className="mt-2 text-sm text-green-400">
+                    Bane Charm (Innate Bane): {gameData.powerTrees.find(tree => tree.tree_id === character.grondrBaneTree)?.tree_name || 'None'} (not corrupt). May be used tainted or untainted.
+                  </p>
+                )}
                 {character.faction === 'vampire' && (() => {
                   const curse = getClanCurse(character.subfaction);
                   if (!curse) return null;
@@ -11499,10 +12083,10 @@ Your character is ready to play!`;
                     <span>{character.stats.energyType}</span>
                     <span className="font-medium">{character.stats.energy} / {character.stats.maxEnergy}</span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  {!isAnanasi2026(character) && <div className="flex justify-between items-center">
                     <span>{character.stats.virtueType}</span>
                     <span className="font-medium">{character.stats.virtue}</span>
-                  </div>
+                  </div>}
                 </div>
               </div>
 
@@ -11956,7 +12540,7 @@ Your character is ready to play!`;
                   </div>
 
                   {/* Virtue */}
-                  <div 
+                  {!isAnanasi2026(character) && <div
                     className={`p-3 rounded-lg border-2 transition-all duration-200 ${
                       'border-blue-400 bg-blue-400 bg-opacity-10 hover:border-blue-300 hover:bg-blue-400 hover:bg-opacity-20 hover:shadow-md'
                     }`}
@@ -12105,7 +12689,7 @@ Your character is ready to play!`;
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </div>}
                 </div>
               </div>
 
@@ -12161,7 +12745,7 @@ Your character is ready to play!`;
                               )}
                             </div>
                             
-                            <p className="text-sm text-gray-300 mb-2">{merit.description}</p>
+                            <p className="text-sm text-gray-300 mb-2">{isBastet2026(character) && merit.merit_id === 'umbral_affinity' ? 'Gain Step Sideways and reduce its meditation time to 30 seconds.' : merit.description}</p>
                             {merit.special_notes && (
                               <p className="text-xs text-yellow-400 italic">{merit.special_notes}</p>
                             )}
@@ -12186,7 +12770,7 @@ Your character is ready to play!`;
                               </div>
                               
                               <div className="flex gap-2">
-                                {hasMerit && (
+                                {hasMerit && !(merit.merit_id === 'kinfolk' && character.subfaction === 'kinfolk') && (
                                   <button
                                     onClick={async () => {
                                       const updated = reduceCharacter(character, {
@@ -12614,6 +13198,7 @@ Your character is ready to play!`;
                     <div className="space-y-3">
                       {gameData.powerTrees
                         .filter(tree => {
+                          if (character.faction === 'shifter') return canShareShifterTree(character, tree);
                           // Special handling for Gifted Kinfolk - they can learn shifter powers, NOT sorcerer
                           if (character.faction === 'human' && character.subfaction === 'kinfolk') {
                             return tree.faction === 'shifter' && 
@@ -12707,13 +13292,14 @@ Your character is ready to play!`;
                               <h5 className={`text-xs font-semibold uppercase tracking-widest mb-3 pb-1 border-b ${
                                 isCorruptGroup ? 'text-red-400 border-red-800' : 'text-blue-300 border-blue-800'
                               }`}>
-                                {GROUP_LABELS[group] || group}
+                                {isAnanasi2026(character) && group === 'tribe_gift' ? 'Aspect Gifts' : isAnanasi2026(character) && group === 'auspice' ? 'Faction Gifts' : isBastet2026(character) && group === 'auspice' ? 'Pryio Gifts' : GROUP_LABELS[group] || group}
                               </h5>
                               <div className="space-y-3">
                                 {trees.map(tree => {
                                   const currentLevels = character.powers[tree.tree_id] || {};
                                   const hasAnyLevel = Object.keys(currentLevels).length > 0;
                                   const isDormant = isTreeDormant(character, tree);
+                                  const isCorruptTree = isCorruptGroup && !isGrondrInnateBane(character, tree.tree_id);
                                   return (
                                     <div
                                       key={tree.tree_id}
@@ -12721,10 +13307,10 @@ Your character is ready to play!`;
                                         isDormant
                                           ? 'border-amber-500 bg-amber-500 bg-opacity-10'
                                           : hasAnyLevel
-                                            ? isCorruptGroup
+                                            ? isCorruptTree
                                               ? 'border-red-500 bg-red-500 bg-opacity-20 shadow-lg'
                                               : 'border-green-500 bg-green-500 bg-opacity-20 shadow-lg'
-                                            : isCorruptGroup
+                                            : isCorruptTree
                                               ? 'border-red-800 bg-red-900 bg-opacity-20 hover:border-red-600 hover:bg-red-800 hover:bg-opacity-20 hover:shadow-md'
                                               : 'border-blue-400 bg-blue-400 bg-opacity-10 hover:border-blue-300 hover:bg-blue-400 hover:bg-opacity-20 hover:shadow-md'
                                       }`}
@@ -12738,7 +13324,7 @@ Your character is ready to play!`;
                                                 Dormant
                                               </span>
                                             ) : hasAnyLevel && (
-                                              <div className={`ml-2 w-6 h-6 rounded-full flex items-center justify-center ${isCorruptGroup ? 'bg-red-500' : 'bg-green-500'}`}>
+                                              <div className={`ml-2 w-6 h-6 rounded-full flex items-center justify-center ${isCorruptTree ? 'bg-red-500' : 'bg-green-500'}`}>
                                                 <span className="text-white text-sm">✓</span>
                                               </div>
                                             )}
@@ -13579,7 +14165,7 @@ Your character is ready to play!`;
                                       <div key={level} className={`flex items-start justify-between gap-2 p-2 rounded border ${canLearn && canAfford ? 'border-purple-500 border-opacity-50 bg-purple-500 bg-opacity-5' : 'border-gray-700 opacity-60'}`}>
                                         <div className="text-xs flex-1">
                                           <span className="font-medium text-gray-300">Lv{level}:</span> {powers.join(', ')}
-                                          {!canLearn && <div className="text-yellow-500 mt-0.5">Must learn level {level - 1} first</div>}
+                                          {!canLearn && <div className="text-yellow-500 mt-0.5">{tree.faction === 'shifter' && (character.faction === 'shifter' || character.subfaction === 'kinfolk') ? 'Gift levels must follow the pyramid' : `Must learn level ${level - 1} first`}</div>}
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
                                           <span className={`text-xs font-bold ${cost === 0 ? 'text-green-400' : canAfford ? 'text-purple-300' : 'text-red-400'}`}>{cost === 0 ? 'FREE' : `${cost} XP`}</span>
@@ -14205,7 +14791,7 @@ Your character is ready to play!`;
                       Select your character's rank in shifter society:
                     </p>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                      {['cub', 'cliath', 'fostern', 'adren', 'athro', 'elder'].map(rank => (
+                      {(isAnanasi2026(character) ? [...ANANASI_STARTING_RANKS, '5'] : isBastet2026(character) ? [...BASTET_STARTING_RANKS, 'bon_baht'] : isGrondr2026(character) ? [...GRONDR_STARTING_RANKS, '5'] : ['cub', 'cliath', 'fostern', 'adren', 'athro', 'elder']).map(rank => (
                         <button
                           key={rank}
                           onClick={async () => {
@@ -14218,7 +14804,7 @@ Your character is ready to play!`;
                               : 'border-gray-600 bg-gray-700 bg-opacity-30 text-gray-300 hover:border-purple-500'
                           }`}
                         >
-                          <div className="font-semibold">{rank}</div>
+                          <div className="font-semibold">{isAnanasi2026(character) || isGrondr2026(character) ? `Rank ${rank}` : formatDisplayText(rank)}</div>
                           <div className="text-xs text-gray-400 mt-1">
                             {rank === 'cub' && 'Novice'}
                             {rank === 'cliath' && 'Young Adult'}
@@ -14230,17 +14816,28 @@ Your character is ready to play!`;
                         </button>
                       ))}
                     </div>
+                    {isGrondr2026(character) && (
+                      <div>
+                        <label htmlFor="grondr-character-rank-name" className={themeClasses.label}>Rank name (optional)</label>
+                        <input id="grondr-character-rank-name" defaultValue={character.grondrRankName || ''} maxLength={50} className={themeClasses.input}
+                          onBlur={async event => {
+                            if (event.target.value !== (character.grondrRankName || '')) {
+                              await updateCurrentCharacter({ ...character, grondrRankName: event.target.value });
+                            }
+                          }} />
+                      </div>
+                    )}
                     {character.rank && (
                       <div className="mt-4 p-4 bg-purple-900 bg-opacity-30 rounded-lg">
                         <h4 className="font-semibold text-purple-300 mb-2">Current Rank: {character.rank}</h4>
-                        <p className="text-sm text-gray-300">
+                        {!isAnanasi2026(character) && !isBastet2026(character) && !isGrondr2026(character) && <p className="text-sm text-gray-300">
                           {character.rank === 'cub' && 'The youngest and most inexperienced rank. Still learning the ways of the Garou.'}
                           {character.rank === 'cliath' && 'Young adults who have completed their Rite of Passage but lack experience.'}
                           {character.rank === 'fostern' && 'Full adults with proven experience and competence in their duties.'}
                           {character.rank === 'adren' && 'Experienced and respected members who have shown wisdom and leadership.'}
                           {character.rank === 'athro' && 'Elders who have achieved great deeds and command significant respect.'}
                           {character.rank === 'elder' && 'The most ancient and revered, with centuries of wisdom and power.'}
-                        </p>
+                        </p>}
                       </div>
                     )}
                   </div>
@@ -14342,7 +14939,7 @@ Your character is ready to play!`;
               </div>
 
               {/* Additional Rank Information */}
-              {character.faction === 'shifter' && (
+              {character.faction === 'shifter' && !isAnanasi2026(character) && !isBastet2026(character) && !isGrondr2026(character) && (
                 <div className={`${themeClasses.card} p-5`}>
                   <h3 className="text-xl font-bold mb-4 text-orange-400">📋 About Shifter Ranks</h3>
                   <div className="space-y-4 text-gray-300">

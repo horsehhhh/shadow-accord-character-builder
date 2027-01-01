@@ -109,6 +109,16 @@ const characterSchema = new mongoose.Schema({
   rank: String,
   breed: String,
   auspice: String,
+  shifterRulesVersion: String,
+  ananasiAspect: String,
+  coraxArchetype: String,
+  fallenFeraOriginalTribe: String,
+  ratkinAspect: String,
+  gurahlTribe: String,
+  grondrBaneTree: String,
+  grondrRankName: String,
+  previousBastetPryios: [String],
+  patron: String,
   legion: String,
   guild: String,
   
@@ -151,6 +161,11 @@ const characterSchema = new mongoose.Schema({
   
   // Tracks whether the player has completed the one-time freebie XP spend wizard
   freebieWizardComplete: { type: Boolean, default: false },
+  garouStartingRankPending: { type: Boolean, default: false },
+  ananasiStartingRankPending: { type: Boolean, default: false },
+  bastetStartingRankPending: { type: Boolean, default: false },
+  grondrStartingRankPending: { type: Boolean, default: false },
+  bastetUmbralAffinityGranted: { type: Boolean, default: false },
 
   // Version and metadata
   version: { type: String, default: '0.3.3' }, // Updated to match frontend version

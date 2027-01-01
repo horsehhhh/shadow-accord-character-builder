@@ -11,7 +11,7 @@ export const powersData = [
     {
       name: "AGGRAVATED CLAWS",
       type: "DAMAGE",
-      sources: "V3",
+      sources: "S3 V3",
       cost: "1 Energy",
       call: "\"Agg <Number>\"",
       description: "Add the \"Agg\" <type> to a single natural weapon attack.",
@@ -756,6 +756,24 @@ export const powersData = [
       searchableText: "mask thousand faces transformation desire disregard makeup requirements disguise face covering second layer garb identity existing"
     },
     {
+      name: "MASS BODY WRACK",
+      type: "STATUS",
+      sources: "S3",
+      cost: "4 Energy",
+      call: "\"Mass Body Wrack\"",
+      description: "Body Wrack affects all targets within 10 feet; targets may resist with Resilience.",
+      searchableText: "mass body wrack status shifter resilience"
+    },
+    {
+      name: "MASS HALLUCINATION",
+      type: "MENTAL",
+      sources: "S3",
+      cost: "3 Energy",
+      call: "\"Mass Hallucination <three-word description>\"",
+      description: "All targets are affected by Hallucination.",
+      searchableText: "mass hallucination mental shifter three word description"
+    },
+    {
       name: "MASS TAUNT",
       type: "MENTAL",
       sources: "Wt",
@@ -938,9 +956,9 @@ export const powersData = [
     {
       name: "POISON IMMUNITY",
       type: "PASSIVE",
-      sources: "S",
+      sources: "Sf S1",
       cost: "None",
-      call: "None",
+      call: "\"No Effect\"",
       description: "You are immune to poisons and the Venom power.",
       searchableText: "poison immunity immune poisons venom shifter passive"
     },
@@ -1195,6 +1213,15 @@ export const powersData = [
       call: "\"Sense Essence\"",
       description: "Stare at the target for 10 seconds. They must answer OOG \"yes\" or \"no\" if their current Energy type is Essence.",
       searchableText: "sense essence stare 10 seconds answer oog yes no current energy type essence human sensory"
+    },
+    {
+      name: "SENSE FAE",
+      type: "SENSORY",
+      sources: "Hr2 S1",
+      cost: "None",
+      call: "\"Sense Fae\"",
+      description: "After staring at the target for 10 seconds, ask out of game whether their current faction is Fae; they answer yes or no.",
+      searchableText: "sense fae sensory shifter faction yes no"
     },
     {
       name: "SENSE FETTER",
@@ -1584,18 +1611,18 @@ export const powersData = [
       searchableText: "venom roleplay being ill attacks status"
     },
     {
-      name: "VENOM BLOOD",
+      name: "POISON BLOOD",
       type: "PASSIVE",
-      sources: "Sr",
+      sources: "S1",
       cost: "None",
       call: "\"Unresistable Venom\"",
       description: "You must call \"Unresistable Venom\" immediately after someone ends a \"Draining\" or \"Draining Health\" (i.e. from Health Exchange) call against you. The target is affected by the Venom Status.",
-      searchableText: "venom blood call unresistable venom immediately after someone ends draining health exchange target affected venom status shifter rare passive"
+      searchableText: "poison blood venom blood call unresistable venom immediately after someone ends draining health exchange target affected venom status shifter passive"
     },
     {
       name: "VENOMOUS BITE",
       type: "PASSIVE",
-      sources: "Vr",
+      sources: "S1 Vrf",
       cost: "None",
       call: "\"Unresistable Venom\"",
       description: "You must call \"Unresistable Venom\" immediately after ending a use of Draining. The target is affected by the Venom Status.",
@@ -1686,11 +1713,11 @@ export const powersData = [
     {
       name: "ABSORB MAGIC",
       type: "SELF",
-      sources: "C3",
+      sources: "S3 C3",
       cost: "None",
       call: "\"Absorb Magic\"",
       description: "Spend 60 Uninterrupted seconds with both hands holding a magic item. Remove the item Tag. Gain Energy equal to double the magical item's Attunement. If there is no Attunement, you gain 4 Energy.",
-      searchableText: "absorb magic self 60 seconds hands magic item tag energy attunement charm"
+      searchableText: "absorb magic self 60 seconds hands magic item tag energy attunement shifter charm"
     },
     {
       name: "AGGRAVATED 4",
@@ -1812,7 +1839,7 @@ export const powersData = [
     {
       name: "CLAWS",
       type: "SELF",
-      sources: "C1",
+      sources: "S1 C1",
       cost: "None",
       call: "None",
       description: "You may use claw natural weapons.",
@@ -1821,11 +1848,11 @@ export const powersData = [
     {
       name: "<TYPE> CLAWS",
       type: "DAMAGE",
-      sources: "C2",
+      sources: "S2 C2",
       cost: "1 Energy",
       call: "\"<Type> <Damage>\"",
-      description: "NPC Only. Add the <Type> onto a single natural weapon attack, where <Type> is indicated by the power source.",
-      searchableText: "type claws damage npc natural weapon attack type source charm"
+      description: "Add the <Type> onto a single natural weapon attack, where <Type> is indicated by the power source.",
+      searchableText: "type claws damage natural weapon attack type source shifter charm"
     },
     {
       name: "CONDUIT",

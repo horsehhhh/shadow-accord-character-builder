@@ -22,9 +22,26 @@ All game mechanics, character data, and rulebook references implemented in this 
 ## [Unreleased]
 
 ### Added
+- **Shifter changing-breed selection**: Character creation now selects a changing breed before showing its subfactions. Bastet tribe cards show only tribe-specific fundamentals and Yava; shared fundamentals are shown separately.
+- **Bastet 2026 creation**: Added the six Bastet tribes, their breed and Pryio gifts, starting Rage, Yava, rank requirements, and tribe-specific fundamentals. Existing characters are not converted.
+- **Grondr 2026 creation**: Added Homid, Scrofa, and Natus breeds, selectable Bane Charm cards with levels 1-3, Fire/Silver scorches, fundamentals, numeric rank 0-4, optional rank names, and the 2026 starting-rank gift requirement. Breed and role cards also list levels 1-3. Existing characters are not converted.
+- **Gurahl 2026 creation**: Added Homid and Ursine breeds, Arcas through Rishi Auspices, Ice Stalker and River Keeper tribes, named ranks, Fire/Silver scorches, and Ursine Stamina. Starting Auspice and rank requirements are enforced. Existing characters are not converted.
+- **Fallen Fera 2026 conversion**: Added original Fera tribe selection, special Fallen subfaction names, mandatory derangement selection, and a source-defined Wyrm Gift innate choice. The original tribe's full gift/lore mechanics remain conversion-specific; existing characters are not converted.
+- **Corax 2026 creation**: Added Homid and Corvid breeds, Rising/Apex/Setting/Eclipse solar phases, Morrigan's Aspirants, Lycius, Hrafnar, and Orev archetypes, Gold/Fire scorches, and named ranks. Existing characters are not converted.
+- **Cross-breed Shifter gift sharing**: 2026 Shifters can learn Shifter breed, tribe, and other shared gift trees with learned XP costs, excluding Gaian Role/Auspice trees. Ratkin Madness automatically prompts for a derangement when a non-Ratkin/non-Ratkin Kinfolk learns a Ratkin gift.
+- **Ratkin 2026 creation**: Added Homid, Rodens, and Natus breeds, four Ratkin Aspects, Children of Rat, mandatory derangements, named Pup-through-Teppen ranks, and Pup breed-only innates. Existing characters are not converted.
+- **Ananasi 2026 creation**: Added breed, faction, aspect, purpose, Blood, and rank selection with the new gift trees and fundamentals. Existing Ananasi characters are not converted.
 - **Freebie XP wizard: Stats tab** — New "Stats" tab in the character creation freebie point wizard lets players spend their 27 starting XP on Energy (3 XP), Willpower (6 XP), and Virtue/Angst (2 XP) directly during character creation, matching the existing Character Manager advancement costs. Wraiths see the Angst-specific increase/reduce controls instead of the standard virtue buy/remove buttons.
 
 ### Fixed
+- **Offline character persistence**: Settings autosave now preserves locally saved characters instead of overwriting them.
+- **Local character deletion**: Characters with numeric local IDs can now be deleted successfully.
+- **Ananasi power references**: Updated Shifter source tags for Absorb Magic, Aggravated Claws, Poison Immunity, and Venomous Bite; renamed Venom Blood to Poison Blood while retaining the old search term.
+- **Bone Gnawer fundamentals**: New Bone Gnawer characters receive Poison Immunity; switching tribes during creation removes only the automatic grant.
+- **Garou starting ranks**: Newly created Garou cannot start as Elder and must meet their rank's level-three gift requirement before finalizing freebie spending. Existing characters are unaffected.
+- **Kinfolk merit pricing**: Kinfolk uses progressive merit pricing and counts toward future merits without changing existing XP balances. Gifted Kinfolk receive it free, and later purchases retain their adjusted refund amount.
+- **Shifter breed restrictions**: Red Talons may select Natus or Lupus but not Homid; Ananasi, Corax, and Gurahl cannot select Natus. Character creation prevents continuing with an incompatible selected breed.
+- **Shifter and Gifted Kinfolk gift advancement**: Gift purchases follow the level pyramid, and characters with an existing imbalance can purchase gifts that work toward restoring it.
 - **Mage NPC creator data corrected**: Mage NPCs now use the correct available lore and magic trees, including Mage Pillar trees, and show the Quintessence stat.
 - **NPC creator tree sources clarified**: Power trees for multi-faction NPCs now display their faction or source labels so characters with shared or overlapping trees are easier to identify.
 - **Human NPC subfaction trees isolated**: Human subfaction tree suggestions are now restricted to the selected subfaction, and claimed trees are excluded from non-claimed human subfactions.

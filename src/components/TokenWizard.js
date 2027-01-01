@@ -163,7 +163,7 @@ function PowerSearch({ value, sources, restriction, onSelect, energyType, inp })
   const matches = useMemo(() => {
     if (!query.trim()) return [];
     const q = query.toLowerCase();
-    return powersData.filter(p => p.name.toLowerCase().includes(q)).slice(0, 14);
+    return powersData.filter(p => p.name.toLowerCase().includes(q) || p.searchableText.includes(q)).slice(0, 14);
   }, [query]);
 
   const handleSelect = p => {
